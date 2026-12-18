@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Flag, Loader2, Mountain, MoveRight, Play, Route, Send, Share2, Sparkles, Timer, Watch } from 'lucide-react';
-import { Button, Card, ProgressBar, SectionTitle, Segmented, Stat, TypeChip, cx } from './ui';
+import { AnimatedNumber, Button, Card, Collapse, ProgressBar, SectionTitle, Segmented, Stat, TypeChip, cx } from './ui';
 import { ADJUSTMENTS, PHASES, SESSION_TYPES } from '../lib/plan';
 import { fingerprint, sendableSessions } from '../lib/intervals';
 import { workoutToIntervalsText } from '../lib/workout';
@@ -31,6 +31,31 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
   const [share, setShare] = useState(null);
   const shownView = (view === 'recap' && !raceDone) || (view === 'bonus' && raceDone) ? 'plan' : view;
   const today = toISODate(new Date());
+
+  // Changement de semaine : la nouvelle semaine arrive du côté où l'on va, comme une page iOS
+  const prevWeek = useRef(viewWeek);
+  const slide = useRef('rise');
+  if (prevWeek.current !== viewWeek) {
+    slide.current = viewWeek > prevWeek.current ? 'slide-from-right' : 'slide-from-left';
+    prevWeek.current = viewWeek;
+  }
+  // Balayer l'écran vers la gauche ou la droite pour passer d'une semaine à l'autre (téléphone)
+  const swipe = useRef(null);
+  const onTouchStart = (e) => {
+    if (e.target.closest('input, [data-noswipe]')) return;
+    const t = e.touches[0];
+    swipe.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e) => {
+    if (!swipe.current) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - swipe.current.x;
+    const dy = t.clientY - swipe.current.y;
+    swipe.current = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    if (dx < 0 && viewWeek < plan.length) setViewWeek(viewWeek + 1);
+    if (dx > 0 && viewWeek > 1) setViewWeek(viewWeek - 1);
+  };
 
   const since = profile.createdAt || '';
   // Séances tombées avant la création du programme (plan créé en milieu de semaine) : hors suivi
@@ -176,7 +201,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
       {shownView === 'race' && <RaceDay profile={profile} settings={raceSettings} setSettings={setRaceSettings} gear={gear} setGear={setGear} activities={activities} />}
 
       {shownView === 'stats' && (
-        <div className="rise space-y-6">
+        <div className="stagger space-y-6">
           <AdherenceCard
             plan={plan}
             completions={completions}
@@ -194,7 +219,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
 
       {/* Semaine sélectionnée */}
       {shownView === 'plan' && (
-      <section className="rise space-y-5">
+      <section key={viewWeek} className={cx(slide.current, 'space-y-5')} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {week.notes?.map((n) => (
           <div key={n.text} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm font-semibold">
             <span className="flex items-start gap-2"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />{n.text}</span>
@@ -238,13 +263,13 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
         </div>
 
         <Card className="grid grid-cols-2 gap-5 p-5 sm:grid-cols-4">
-          <Stat label="Volume" value={formatKm(actual.km, 0)} unit={`/ ${week.targetKm} km`} />
-          <Stat label="Dénivelé" value={Math.round(actual.dplus)} unit={`/ ${week.targetDPlus} m`} accent />
+          <Stat label="Volume" value={<AnimatedNumber value={actual.km} format={(v) => formatKm(v, 0)} />} unit={`/ ${week.targetKm} km`} />
+          <Stat label="Dénivelé" value={<AnimatedNumber value={actual.dplus} />} unit={`/ ${week.targetDPlus} m`} accent />
           <Stat label="Temps estimé" value={formatDuration(week.targetMinutes)} />
           <div>
             <div className="flex items-baseline justify-between">
               <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Réalisé</span>
-              <span className="font-display text-2xl font-extrabold tabular">{completion}<span className="text-sm text-muted"> %</span></span>
+              <span className="font-display text-2xl font-extrabold tabular"><AnimatedNumber value={completion} /><span className="text-sm text-muted"> %</span></span>
             </div>
             <ProgressBar value={completion} className="mt-2" />
             <div className="mt-1.5 text-xs text-muted">{done.length} / {activeSessions.length} séances</div>
@@ -262,7 +287,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="space-y-3">
+          <div className="stagger space-y-3">
             {week.sessions.map((s) => (
               <SessionCard
                 key={s.id}
@@ -340,6 +365,7 @@ function SessionCard({ session, isToday, isPast, beforeStart, completion, activi
   const [open, setOpen] = useState(isToday);
   const [moving, setMoving] = useState(false);
   const [player, setPlayer] = useState(null); // index de l'exercice de départ de la séance guidée
+  const [justDone, setJustDone] = useState(false); // animation de la coche seulement au moment où l'on valide
   const movable = !['COURSE', 'PREPA'].includes(session.type) && !completion?.done;
   const info = SESSION_TYPES[session.type];
   const isDone = !!completion?.done;
@@ -421,11 +447,12 @@ function SessionCard({ session, isToday, isPast, beforeStart, completion, activi
             <StrengthPlayer session={session} startAt={player} alreadyDone={isDone} onComplete={onToggle} onClose={() => setPlayer(null)} />
           )}
 
-          {open && session.exercises && (
-            <ul className="rise mt-4 space-y-2 border-t border-line pt-3">
+          <Collapse open={open}>
+          {session.exercises && (
+            <ul className="mt-4 space-y-2 border-t border-line pt-3">
               {session.exercises.map((e, i) => (
                 <li key={e.id}>
-                  <button onClick={() => setPlayer(i)} className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-3 rounded-xl p-1.5 text-left transition hover:bg-sunken/60" title="Démarrer la séance guidée à cet exercice">
+                  <button onClick={() => setPlayer(i)} className="press-soft -mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-3 rounded-xl p-1.5 text-left hover:bg-sunken/60" title="Démarrer la séance guidée à cet exercice">
                     <ExerciseFigure id={e.id} size={104} className="max-sm:!h-[60px] max-sm:!w-[72px]" />
                     <span className="min-w-0">
                       <span className="block text-sm font-extrabold">{EXERCISES[e.id].name} <span className="ml-1 font-bold tabular" style={{ color: 'var(--type-renfo)' }}>{e.dose}</span></span>
@@ -437,8 +464,8 @@ function SessionCard({ session, isToday, isPast, beforeStart, completion, activi
             </ul>
           )}
 
-          {open && (
-            <ol className="rise mt-4 space-y-2 border-t border-line pt-3">
+          {(
+            <ol className="mt-4 space-y-2 border-t border-line pt-3">
               {session.steps.map((st, i) => (
                 <li key={i} className="grid grid-cols-[7rem_1fr] gap-3 text-sm max-sm:grid-cols-1 max-sm:gap-0.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted pt-0.5">{st.label}</span>
@@ -448,6 +475,7 @@ function SessionCard({ session, isToday, isPast, beforeStart, completion, activi
               {session.workout?.length > 0 && <WatchText text={workoutToIntervalsText(session.workout, Number(vma) || 14)} />}
             </ol>
           )}
+          </Collapse>
 
           <button onClick={() => setOpen(!open)} className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-muted hover:text-ink" aria-expanded={open}>
             {open ? 'Masquer le détail' : 'Voir le détail'}
@@ -480,16 +508,17 @@ function SessionCard({ session, isToday, isPast, beforeStart, completion, activi
 
         {session.type !== 'COURSE' || isPast || isToday ? (
           <button
-            onClick={onToggle}
+            onClick={() => { setJustDone(!isDone); onToggle(); }}
             aria-pressed={isDone}
             aria-label={isDone ? 'Marquer comme non réalisée' : 'Marquer comme réalisée'}
             className={cx(
-              'grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 transition',
+              'press grid h-10 w-10 shrink-0 place-items-center rounded-full border-2',
               isDone ? 'border-transparent text-white' : 'border-line text-transparent hover:border-muted hover:text-muted',
+              isDone && justDone && 'check-pop check-draw',
             )}
             style={isDone ? { background: 'var(--type-ef)' } : undefined}
           >
-            <Check className="h-5 w-5" strokeWidth={3} />
+            <Check key={isDone && justDone ? 'drawn' : 'still'} className="h-5 w-5" strokeWidth={3} />
           </button>
         ) : null}
       </div>

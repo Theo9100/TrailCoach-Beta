@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Cloud, CloudOff, Eye, EyeOff, KeyRound, Loader2, LogIn, LogOut, MailCheck, RefreshCw, ShieldCheck, Smartphone, Trash2, UserPlus } from 'lucide-react';
-import { Button, Card, Field, Overlay, cx, inputClass } from './ui';
+import { Button, Card, Field, Overlay, cx, inputClass, SheetCloseButton } from './ui';
 import { cloudConfigured, deleteAccount, dismissRecovery, getCloudState, resendConfirmation, resolveConflict, sendPasswordReset, signIn, signOut, signUp, subscribeCloud, syncNow, updatePassword } from '../lib/cloud';
 import { formatShortDate } from '../lib/format';
 
@@ -262,7 +262,7 @@ export function ConflictDialog() {
   );
   return (
     <Overlay label="Choisir les données à garder" onClose={() => {}} closeOnBackdrop={false}>
-      <div className="rise w-full max-w-md rounded-t-3xl border border-line bg-surface p-5 shadow-2xl sm:rounded-3xl sm:p-6">
+      <div className="w-full max-w-md rounded-t-3xl border border-line bg-surface p-5 shadow-2xl sm:rounded-3xl sm:p-6">
         <h2 className="font-display text-2xl font-extrabold leading-tight">Deux programmes différents</h2>
         <p className="mt-1 text-sm text-muted">Votre compte contient déjà un programme, et cet appareil aussi. Lequel garder ? L’autre sera remplacé.</p>
         <div className="mt-4 space-y-2.5">
@@ -281,8 +281,8 @@ export function LoginDialog({ onClose }) {
   useEffect(() => { if (c.user && c.status !== 'syncing' && c.status !== 'loading') onClose(); }, [c.user, c.status, onClose]);
   return (
     <Overlay label="Se connecter" onClose={onClose}>
-      <div className="rise relative w-full max-w-lg">
-        <button type="button" onClick={onClose} className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink" aria-label="Fermer">×</button>
+      <div className="relative w-full max-w-lg">
+        <SheetCloseButton onClose={onClose} className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink" aria-label="Fermer">×</SheetCloseButton>
         <AccountCard />
       </div>
     </Overlay>
@@ -323,7 +323,7 @@ export function RecoveryDialog() {
   if (!c.recovery) return null;
   return (
     <Overlay label="Nouveau mot de passe" onClose={dismissRecovery} closeOnBackdrop={false}>
-      <div className="rise w-full max-w-md rounded-t-3xl border border-line bg-surface p-5 shadow-2xl sm:rounded-3xl sm:p-6">
+      <div className="w-full max-w-md rounded-t-3xl border border-line bg-surface p-5 shadow-2xl sm:rounded-3xl sm:p-6">
         <h2 className="font-display text-2xl font-extrabold leading-tight">Choisissez un nouveau mot de passe</h2>
         <p className="mt-1 text-sm text-muted">Pour le compte {c.user?.email}. Il servira ensuite pour vous connecter sur tous vos appareils, y compris l’app installée sur votre téléphone.</p>
         <NewPasswordForm className="mt-4" onDone={dismissRecovery} onCancel={dismissRecovery} />

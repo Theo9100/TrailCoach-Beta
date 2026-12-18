@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ChevronDown, Cloud, Database, Download, Laptop, Moon, Palette, Sun, Trash2, Upload, Watch } from 'lucide-react';
-import { Button, Card, SectionTitle, cx } from './ui';
+import { Button, Card, Collapse, SectionTitle, cx } from './ui';
 import { clearAll, exportAll, importAll } from '../lib/storage';
 import { cloudConfigured } from '../lib/cloud';
 import WatchCard from './WatchCard';
@@ -19,7 +19,7 @@ function Section({ id, icon: Icon, title, summary, open, onToggle, tone, childre
         onClick={() => onToggle(open ? null : id)}
         aria-expanded={open}
         aria-controls={`reglage-${id}`}
-        className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-sunken/40 sm:px-5"
+        className="press-soft flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-sunken/40 sm:px-5"
       >
         <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-xl', !color && 'bg-accent/10 text-accent')} style={color ? { color, background: `color-mix(in srgb, ${color} 10%, transparent)` } : undefined}>
           <Icon className="h-[18px] w-[18px]" />
@@ -28,14 +28,9 @@ function Section({ id, icon: Icon, title, summary, open, onToggle, tone, childre
           <span className="block text-sm font-extrabold" style={color ? { color } : undefined}>{title}</span>
           {summary && <span className="block truncate text-xs font-semibold text-muted">{summary}</span>}
         </span>
-        <ChevronDown className={cx('h-4 w-4 shrink-0 text-muted transition-transform duration-300', open && 'rotate-180')} />
+        <ChevronDown className={cx('h-4 w-4 shrink-0 text-muted', open && 'rotate-180')} style={{ transition: 'transform var(--spring-duration) var(--spring)' }} />
       </button>
-      {/* Déroulé animé : la hauteur passe de 0 à son contenu */}
-      <div id={`reglage-${id}`} className={cx('grid transition-[grid-template-rows] duration-300 ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
-        <div className="min-h-0 overflow-hidden">
-          {open && <div className="rise border-t border-line px-4 pb-5 pt-4 sm:px-5">{children}</div>}
-        </div>
-      </div>
+      <Collapse open={open} id={`reglage-${id}`} className="border-t border-line px-4 pb-5 pt-4 sm:px-5">{children}</Collapse>
     </Card>
   );
 }
@@ -101,7 +96,7 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
               key={value}
               onClick={() => setTheme(value)}
               aria-pressed={theme === value}
-              className={cx('inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition', theme === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+              className={cx('press inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold', theme === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
             >
               <Icon className={cx('h-3.5 w-3.5 max-sm:hidden', theme === value && 'text-accent')} /> {label}
             </button>

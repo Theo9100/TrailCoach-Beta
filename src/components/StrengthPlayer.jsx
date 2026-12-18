@@ -303,7 +303,7 @@ export default function StrengthPlayer({ session, startAt = 0, alreadyDone = fal
   }
 
   return createPortal(
-    <div className="player-bg fixed inset-0 z-[60] flex flex-col" role="dialog" aria-modal="true" aria-label={`Séance guidée : ${session.title}`}>
+    <div className="player-bg zoom-in fixed inset-0 z-[60] flex flex-col" role="dialog" aria-modal="true" aria-label={`Séance guidée : ${session.title}`}>
       {header}
       {body}
       <div className="flex justify-center border-t border-line bg-surface/70 px-4 pt-3 backdrop-blur sm:px-6" style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}>

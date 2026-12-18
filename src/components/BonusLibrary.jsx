@@ -160,7 +160,7 @@ export default function BonusLibrary({ profile, plan, week, todayWeek, setViewWe
         aria-label="Filtrer les séances"
       >
         {filters.map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={cx('shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition', filter === k ? 'bg-ink text-bg' : 'bg-sunken text-muted hover:text-ink')}>
+          <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={cx('press shrink-0 rounded-full px-3 py-1.5 text-xs font-bold', filter === k ? 'bg-ink text-bg' : 'bg-sunken text-muted hover:text-ink')}>
             {label}
           </button>
         ))}
@@ -176,7 +176,7 @@ export default function BonusLibrary({ profile, plan, week, todayWeek, setViewWe
         ).filter(([, list]) => list.length).map(([heading, list]) => (
           <section key={heading || 'all'} className="space-y-3">
             {heading && <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{heading} · {list.length}</h3>}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {/* « Possibles aussi » replié : la page restait interminable sur téléphone */}
               {(heading === 'Possibles aussi' && !showAllOk ? list.slice(0, 2) : list).map(({ b, advice }) => (
                 <BonusCard key={b.id} b={b} advice={advice} level={level} doneCount={doneCount(b.id)} onPlay={() => setPlaying(b)} onDone={() => onDone(b.id, bonusMinutes(b, level))} />
@@ -227,7 +227,7 @@ export function BonusStrip({ profile, plan, week, adjustment, bonusLog, onOpen }
         <ul className="divide-y divide-line">
           {fallback.map(({ b, advice }) => (
             <li key={b.id}>
-              <button onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-sunken/50 sm:px-5">
+              <button onClick={onOpen} className="press-soft flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunken/50 sm:px-5">
                 <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: CATEGORIES[b.cat].color }} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline gap-x-2">

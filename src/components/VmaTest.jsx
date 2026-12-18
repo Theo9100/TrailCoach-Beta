@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Flag, Play, RotateCcw, Square, Timer, X } from 'lucide-react';
-import { Button, Overlay, cx, inputClass } from './ui';
+import { Button, Overlay, cx, inputClass, SheetCloseButton } from './ui';
 import { pace } from '../lib/format';
 import { useBeeper } from '../lib/useBeeper';
 
@@ -145,7 +145,7 @@ export default function VmaTest({ currentVma, onApply, onRecord, onClose }) {
 
   return (
     <Overlay label="Test de VMA guidé" onClose={onClose} closeOnBackdrop={step === 'intro'}>
-      <div className="rise flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-3xl">
+      <div className="flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/10 text-accent"><Timer className="h-4.5 w-4.5" /></span>
@@ -156,7 +156,7 @@ export default function VmaTest({ currentVma, onApply, onRecord, onClose }) {
               </div>
             </div>
           </div>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink" aria-label="Fermer"><X className="h-5 w-5" /></button>
+          <SheetCloseButton onClose={onClose} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink" aria-label="Fermer"><X className="h-5 w-5" /></SheetCloseButton>
         </div>
 
         <div className="overflow-y-auto px-5 py-5 sm:px-6">
