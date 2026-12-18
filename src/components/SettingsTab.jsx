@@ -1,13 +1,49 @@
 import React, { useRef, useState } from 'react';
-import { Download, Laptop, Moon, Sun, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, Cloud, Database, Download, Laptop, Moon, Palette, Sun, Trash2, Upload, Watch } from 'lucide-react';
 import { Button, Card, SectionTitle, cx } from './ui';
 import { clearAll, exportAll, importAll } from '../lib/storage';
+import { cloudConfigured } from '../lib/cloud';
 import WatchCard from './WatchCard';
 import AccountCard, { useCloud } from './AccountCard';
 
-export default function SettingsTab({ theme, setTheme, stats, intervals, setIntervals, onSendPlan }) {
+/**
+ * Bandeau des Réglages : une ligne (icône, titre, état en un coup d'œil) qui se déplie au toucher.
+ * Un seul bandeau ouvert à la fois pour garder la page légère.
+ */
+function Section({ id, icon: Icon, title, summary, open, onToggle, tone, children }) {
+  const color = tone === 'danger' ? 'var(--type-vma)' : undefined;
+  return (
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        onClick={() => onToggle(open ? null : id)}
+        aria-expanded={open}
+        aria-controls={`reglage-${id}`}
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-sunken/40 sm:px-5"
+      >
+        <span className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-xl', !color && 'bg-accent/10 text-accent')} style={color ? { color, background: `color-mix(in srgb, ${color} 10%, transparent)` } : undefined}>
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-extrabold" style={color ? { color } : undefined}>{title}</span>
+          {summary && <span className="block truncate text-xs font-semibold text-muted">{summary}</span>}
+        </span>
+        <ChevronDown className={cx('h-4 w-4 shrink-0 text-muted transition-transform duration-300', open && 'rotate-180')} />
+      </button>
+      {/* Déroulé animé : la hauteur passe de 0 à son contenu */}
+      <div id={`reglage-${id}`} className={cx('grid transition-[grid-template-rows] duration-300 ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="min-h-0 overflow-hidden">
+          {open && <div className="rise border-t border-line px-4 pb-5 pt-4 sm:px-5">{children}</div>}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export default function SettingsTab({ theme, setTheme, stats, intervals, setIntervals, onSendPlan, openSection = null }) {
   const fileRef = useRef(null);
   const [message, setMessage] = useState(null);
+  const [open, setOpen] = useState(openSection);
   const cloud = useCloud();
 
   const download = () => {
@@ -33,38 +69,49 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
   const themes = [
     { value: 'light', label: 'Clair', icon: Sun },
     { value: 'dark', label: 'Sombre', icon: Moon },
-    { value: 'system', label: 'Système', icon: Laptop },
+    { value: 'system', label: 'Auto', icon: Laptop },
   ];
 
+  const accountSummary = !cloudConfigured
+    ? 'Bientôt disponible'
+    : cloud.user
+      ? `${cloud.user.email} · ${cloud.status === 'offline' ? 'hors connexion' : cloud.status === 'error' ? 'erreur de synchronisation' : 'sauvegardé'}`
+      : 'Non connecté · données sur cet appareil';
+  const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <SectionTitle eyebrow="Préférences & données" title="Réglages" />
+    <div className="mx-auto max-w-2xl space-y-3">
+      <SectionTitle title="Réglages" className="mb-5" />
 
-      <AccountCard />
+      <Section id="account" icon={Cloud} title="Compte" summary={accountSummary} open={open === 'account'} onToggle={setOpen}>
+        <AccountCard bare />
+      </Section>
 
-      <WatchCard intervals={intervals} setIntervals={setIntervals} onSendPlan={onSendPlan} />
+      <Section id="watch" icon={Watch} title="Montre" summary={intervals ? `Connectée${intervals.athleteName ? ` · ${intervals.athleteName}` : ''}` : 'Non connectée · Suunto, Garmin, Coros…'} open={open === 'watch'} onToggle={setOpen}>
+        <WatchCard bare intervals={intervals} setIntervals={setIntervals} onSendPlan={onSendPlan} />
+      </Section>
 
-      <Card className="p-5 sm:p-6">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Apparence</h3>
-        <div className="mt-4 grid grid-cols-3 gap-3">
+      {/* L'apparence n'a pas besoin de se déplier : le choix tient sur la ligne */}
+      <Card className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><Palette className="h-[18px] w-[18px]" /></span>
+        <span className="min-w-0 flex-1 text-sm font-extrabold">Thème</span>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-sunken p-1" role="group" aria-label="Thème">
           {themes.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
               onClick={() => setTheme(value)}
               aria-pressed={theme === value}
-              className={cx('flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-bold transition', theme === value ? 'border-accent bg-accent/5 text-ink' : 'border-line text-muted hover:text-ink')}
+              className={cx('inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition', theme === value ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
             >
-              <Icon className={cx('h-5 w-5', theme === value && 'text-accent')} />
-              {label}
+              <Icon className={cx('h-3.5 w-3.5 max-sm:hidden', theme === value && 'text-accent')} /> {label}
             </button>
           ))}
         </div>
       </Card>
 
-      <Card className="p-5 sm:p-6">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Vos données</h3>
-        <p className="mt-2 text-sm text-muted">
-          {cloud.user ? 'Enregistré sur cet appareil et sauvegardé sur votre compte' : 'Tout est enregistré uniquement dans ce navigateur'} ({stats.activities} activité{stats.activities > 1 ? 's' : ''}, {stats.completed} séance{stats.completed > 1 ? 's' : ''} validée{stats.completed > 1 ? 's' : ''}). {cloud.user ? 'Vous pouvez aussi exporter un fichier de sauvegarde.' : 'Connectez-vous ou exportez une sauvegarde pour changer d’appareil.'}
+      <Section id="data" icon={Database} title="Sauvegarde" summary={`${plural(stats.activities, 'sortie')} · ${stats.completed} séance${stats.completed > 1 ? 's' : ''} validée${stats.completed > 1 ? 's' : ''}`} open={open === 'data'} onToggle={setOpen}>
+        <p className="text-sm text-muted">
+          {cloud.user ? 'Déjà sauvegardé sur votre compte.' : 'Enregistré dans ce navigateur uniquement.'} Un fichier de sauvegarde permet de changer d’appareil.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button variant="ghost" onClick={download}><Download className="h-4 w-4" /> Exporter</Button>
@@ -72,11 +119,10 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => restore(e.target.files?.[0])} />
         </div>
         {message && <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--type-vma)' }}>{message}</p>}
-      </Card>
+      </Section>
 
-      <Card className="p-5 sm:p-6">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: 'var(--type-vma)' }}>Zone de danger</h3>
-        <p className="mt-2 text-sm text-muted">Supprime le profil, le programme, les séances validées et les activités importées de ce navigateur{cloud.user ? ', et vous déconnecte. La copie en ligne est conservée : pour l’effacer aussi, supprimez votre compte' : ''}.</p>
+      <Section id="reset" icon={Trash2} title="Réinitialiser l’app" tone="danger" open={open === 'reset'} onToggle={setOpen}>
+        <p className="text-sm text-muted">Efface le profil, le programme, les séances et les sorties de ce navigateur{cloud.user ? ' et vous déconnecte. La copie en ligne est conservée' : ''}.</p>
         <Button
           variant="danger"
           className="mt-4"
@@ -87,11 +133,11 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
             }
           }}
         >
-          <Trash2 className="h-4 w-4" /> Tout réinitialiser
+          <Trash2 className="h-4 w-4" /> Tout effacer
         </Button>
-      </Card>
+      </Section>
 
-      <p className="text-center text-xs text-muted">TrailCoach · programme calculé localement, sans IA.</p>
+      <p className="pt-3 text-center text-xs text-muted">TrailCoach · calculé sur votre appareil, sans IA.</p>
     </div>
   );
 }

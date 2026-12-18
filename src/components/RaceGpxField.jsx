@@ -96,7 +96,7 @@ export default function RaceGpxField({ track, onLoad, onClear }) {
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><MapIcon className="h-5 w-5" /></div>
           <div>
             <div className="text-sm font-extrabold">Vous avez le tracé GPX de la course ?</div>
-            <div className="text-xs text-muted">Facultatif. La distance et le dénivelé sont remplis automatiquement, et le parcours est analysé.</div>
+            <div className="text-xs text-muted">Facultatif : distance et D+ remplis automatiquement.</div>
           </div>
         </div>
         <Button variant="subtle" size="sm" onClick={() => inputRef.current?.click()}><FileUp className="h-4 w-4" /> Importer le GPX</Button>

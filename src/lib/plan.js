@@ -207,22 +207,22 @@ export function healthAdvice(profile) {
   const out = [];
   const sum = planSummary(profile);
   if (sum.limited) {
-    out.push({ tone: 'warn', text: `Avec ${pp.currentKm} km par semaine aujourd’hui et ${totalWeeksFor(profile)} semaines devant vous, le plan plafonne à ${sum.peakKm} km par semaine au lieu des ${sum.idealKm} km conseillés pour cette course. L’objectif raisonnable est de finir, sans viser un temps. Une course plus courte ou plus tardive serait plus sûre.` });
+    out.push({ tone: 'warn', text: `En partant de ${pp.currentKm} km par semaine, le plan plafonne à ${sum.peakKm} km (${sum.idealKm} conseillés pour cette course). Visez de finir plutôt qu’un chrono.` });
   }
   if (pp.currentRuns != null && Number(profile.sessionsPerWeek) > pp.currentRuns + 1) {
-    out.push({ tone: 'info', text: `Vous passez de ${pp.currentRuns} à ${profile.sessionsPerWeek} séances par semaine : le plan en ajoute une toutes les 2 semaines plutôt que tout d’un coup.` });
+    out.push({ tone: 'info', text: `De ${pp.currentRuns} à ${profile.sessionsPerWeek} séances par semaine : une de plus toutes les 2 semaines.` });
   }
   if (pp.injury) {
-    out.push({ tone: 'warn', text: 'Blessure ou arrêt récent : les 2 premières semaines se font sans fractionné ni côtes, et le volume monte plus lentement. Reprenez avec l’accord de votre médecin ou kiné, et arrêtez-vous si la douleur revient.' });
+    out.push({ tone: 'warn', text: 'Reprise après arrêt : 2 semaines sans fractionné ni côtes, volume qui monte lentement. Demandez l’avis de votre médecin ou kiné.' });
   }
   if (pp.age != null && pp.age < 18) {
-    out.push({ tone: 'warn', text: 'Ce programme est conçu pour des adultes. Avant 18 ans, l’entraînement doit être encadré par un entraîneur de club.' });
+    out.push({ tone: 'warn', text: 'Avant 18 ans, l’entraînement doit être encadré par un club.' });
   } else if (pp.age >= 60) {
-    out.push({ tone: 'info', text: 'Après 60 ans, la récupération est plus lente : le plan allège une semaine sur trois, monte de 7 % par semaine au maximum et vise un pic un peu plus bas. Un bilan médical avec test d’effort est vivement conseillé.' });
+    out.push({ tone: 'info', text: 'Après 60 ans : une semaine allégée sur trois, +7 % par semaine au maximum. Bilan avec test d’effort conseillé.' });
   } else if (pp.age >= 50) {
-    out.push({ tone: 'info', text: 'Après 50 ans, la récupération est plus lente : le plan allège une semaine sur trois et monte de 8 % par semaine au maximum. Un bilan médical avant de commencer est conseillé.' });
+    out.push({ tone: 'info', text: 'Après 50 ans : une semaine allégée sur trois, +8 % par semaine au maximum. Bilan médical conseillé.' });
   } else if (pp.age >= 40 && (profile.level === 'Débutant' || (pp.hasVolume && pp.currentKm < 10))) {
-    out.push({ tone: 'info', text: 'Après 40 ans, en débutant ou en reprenant la course, un bilan médical avant de commencer est conseillé.' });
+    out.push({ tone: 'info', text: 'Après 40 ans, en (re)commençant la course : bilan médical conseillé.' });
   }
   return out;
 }

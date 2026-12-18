@@ -7,6 +7,8 @@ import { addDays, daysBetween, pace, toISODate } from '../lib/format';
 import RaceGpxField, { trackToProfilePatch } from './RaceGpxField';
 import VmaTest from './VmaTest';
 
+const ZONE_COLORS = ['var(--type-recup)', 'var(--type-ef)', 'var(--type-cotes)', 'var(--phase-spe)', 'var(--type-vma)'];
+
 export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest }) {
   const [draft, setDraft] = useState(profile);
   const [testing, setTesting] = useState(false);
@@ -24,15 +26,47 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
   return (
     <div className="space-y-6">
       <SectionTitle
-        eyebrow="Le programme se recalcule à chaque modification"
-        title="Profil du coureur"
+        title="Profil"
         action={<Button variant="ghost" size="sm" onClick={onRestartWizard}><RotateCcw className="h-4 w-4" /> Questionnaire</Button>}
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 sm:px-6">
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Vos zones</h3>
+          <span className="text-xs font-bold text-muted tabular">VMA {String(draft.vma).replace('.', ',')} km/h · FC max {draft.fcMax} bpm</span>
+        </div>
+        <ul className="mt-3 grid grid-cols-1 border-t border-line md:grid-cols-5">
+          {zones.map((z, i) => (
+            <li key={z.id} className="flex items-center gap-3 border-b border-line px-5 py-2.5 last:border-b-0 md:block md:border-b-0 md:border-r md:px-4 md:py-4 md:last:border-r-0">
+              <span
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg font-display text-xs font-black text-white md:mb-2"
+                style={{ background: ZONE_COLORS[i] }}
+              >
+                {z.id}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-extrabold leading-tight">{z.name}</div>
+                <div className="text-xs text-muted">{z.feel}</div>
+              </div>
+              <div className="shrink-0 text-right text-xs font-bold tabular md:mt-2 md:text-left">
+                <div>{z.pace}</div>
+                <div className="text-muted">{z.hr}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line bg-sunken/40 px-5 py-3 text-xs sm:px-6">
+          <span className="font-bold uppercase tracking-wider text-muted">Route</span>
+          {[['10 km', 0.9], ['Semi', 0.85], ['Marathon', 0.8]].map(([label, pct]) => (
+            <span key={label} className="font-bold tabular"><span className="text-muted">{label}</span> {pace(vma * pct)}/km</span>
+          ))}
+        </div>
+      </Card>
+
+      <div>
         <form
           onSubmit={(e) => { e.preventDefault(); if (!dateError) { onSave(draft); setSaved(true); } }}
-          className="space-y-6"
+          className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start"
         >
           <Card className="space-y-5 p-5 sm:p-6">
             <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Coureur</h3>
@@ -51,7 +85,7 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
             </div>
             <AgeField data={draft} set={set} />
             <button type="button" onClick={() => setTesting(true)} className="inline-flex items-center gap-1.5 text-xs font-bold text-accent hover:underline">
-              <Timer className="h-3.5 w-3.5" /> Vous ne connaissez pas votre VMA ? Faire le test guidé de 6 minutes
+              <Timer className="h-3.5 w-3.5" /> Mesurer ma VMA (test de 6 min)
             </button>
             {testing && <VmaTest currentVma={draft.vma} onApply={(v) => set({ vma: v })} onRecord={onVmaTest} onClose={() => setTesting(false)} />}
           </Card>
@@ -61,13 +95,13 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
               <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Forme au départ</h3>
               <p className="mt-1 text-sm text-muted">
                 {draft.currentKm == null || draft.currentKm === ''
-                  ? 'Non renseignée : le plan démarre sur un volume standard pour votre niveau. Indiquez ce que vous couriez juste avant le programme pour qu’il parte de là.'
-                  : 'Le plan part de ce volume et monte progressivement. Modifier ces valeurs recalcule toutes les semaines.'}
+                  ? 'Non renseignée : volume standard pour votre niveau.'
+                  : 'Le point de départ du plan.'}
               </p>
             </div>
             <CurrentVolumeFields data={draft} set={set} before />
             {draft.currentKm != null && draft.currentKm !== '' && (
-              <button type="button" onClick={() => set({ currentKm: null, currentRuns: null })} className="text-xs font-bold text-muted underline-offset-2 hover:text-ink hover:underline">Ne pas en tenir compte (volume standard)</button>
+              <button type="button" onClick={() => set({ currentKm: null, currentRuns: null })} className="text-xs font-bold text-muted underline-offset-2 hover:text-ink hover:underline">Utiliser le volume standard</button>
             )}
           </Card>
 
@@ -102,28 +136,28 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
               </div>
             </div>
             <div>
-              <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">Séance de renforcement hebdomadaire</span>
-              <Segmented options={[{ value: true, label: 'Oui, avec exercices animés' }, { value: false, label: 'Non' }]} value={draft.strength !== false} onChange={(v) => set({ strength: v })} />
+              <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">Renforcement chaque semaine</span>
+              <Segmented options={[{ value: true, label: 'Oui' }, { value: false, label: 'Non' }]} value={draft.strength !== false} onChange={(v) => set({ strength: v })} />
             </div>
             {draft.strength !== false && (
               <div>
-                <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">Difficulté du renforcement</span>
+                <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">Difficulté</span>
                 <Segmented
                   options={[{ value: 'auto', label: 'Progressive' }, { value: 'base', label: 'Bases' }, { value: 'avance', label: 'Avancée' }]}
                   value={draft.strengthLevel || 'auto'}
                   onChange={(v) => set({ strengthLevel: v })}
                 />
                 <p className="mt-1.5 text-xs text-muted">
-                  {{ auto: 'Les exercices se durcissent au fil des semaines : bases, puis travail sur une jambe, puis sauts et descentes freinées.', base: 'Squats, fentes, planche : les mouvements simples pendant tout le programme.', avance: 'Fentes bulgares, squats sautés, sauts sur une jambe dès la première semaine.' }[draft.strengthLevel || 'auto']}
+                  {{ auto: 'Bases, puis travail sur une jambe, puis sauts.', base: 'Squats, fentes, planche tout du long.', avance: 'Fentes bulgares et sauts dès la semaine 1.' }[draft.strengthLevel || 'auto']}
                 </p>
               </div>
             )}
           </Card>
 
-          <Card className="space-y-4 p-5 sm:p-6">
+          <Card className="space-y-4 p-5 sm:p-6 lg:col-span-2">
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Courses de préparation</h3>
-              <p className="mt-1 text-sm text-muted">Une course intermédiaire remplace la sortie longue de sa semaine, avec une charge allégée avant et une récupération après.</p>
+              <p className="mt-1 text-sm text-muted">Elle remplace la sortie longue de sa semaine.</p>
             </div>
             {(draft.prepRaces || []).map((r, i) => {
               const upd = (patch) => set({ prepRaces: draft.prepRaces.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
@@ -148,7 +182,7 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
 
           {/* Barre d'enregistrement : n'apparaît qu'en cas de modification (sinon elle masquait les champs) */}
           {(dirty || saved) && (
-            <div className="glass rise sticky bottom-28 z-10 flex items-center gap-3 rounded-2xl p-3 md:bottom-4">
+            <div className="glass rise sticky bottom-28 z-10 flex items-center gap-3 rounded-2xl p-3 md:bottom-4 lg:col-span-2">
               <div className="flex-1 text-xs font-semibold text-muted">
                 {!dirty ? 'Profil enregistré, programme mis à jour.' : dateError || `Nouveau plan : ${totalWeeksFor(draft)} semaines, pic à ${peaks.peakKm} km / ${peaks.peakDPlus} m D+`}
               </div>
@@ -158,54 +192,12 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
           )}
         </form>
 
-        <aside className="space-y-6">
-          {!dateError && (
-            <Card className="p-5">
-              <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Conseils pour votre profil</h3>
-              <HealthAdvice profile={draft} />
-            </Card>
-          )}
-          <Card className="overflow-hidden">
-            <div className="border-b border-line p-5">
-              <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Vos zones d'entraînement</h3>
-              <p className="mt-1 text-sm text-muted">Calculées depuis votre VMA ({String(draft.vma).replace('.', ',')} km/h) et votre FC max ({draft.fcMax} bpm).</p>
-            </div>
-            <ul>
-              {zones.map((z, i) => (
-                <li key={z.id} className="grid grid-cols-[2.5rem_1fr] gap-3 border-b border-line p-4 last:border-0">
-                  <span
-                    className="grid h-9 w-9 place-items-center rounded-lg font-display text-sm font-black text-white"
-                    style={{ background: ['var(--type-recup)', 'var(--type-ef)', 'var(--type-cotes)', 'var(--phase-spe)', 'var(--type-vma)'][i] }}
-                  >
-                    {z.id}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-extrabold">{z.name}</div>
-                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs font-bold text-muted tabular">
-                      <span>{z.pace}</span>
-                      <span>{z.hr}</span>
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted">{z.feel}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+        {!dateError && (
+          <Card className="mt-6 p-5">
+            <h3 className="mb-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Conseils</h3>
+            <HealthAdvice profile={draft} />
           </Card>
-
-          <Card className="p-5">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Allures de référence</h3>
-            <div className="mt-3 grid grid-cols-3 gap-3 text-center">
-              {[['10 km', 0.9], ['Semi', 0.85], ['Marathon', 0.8]].map(([label, pct]) => (
-                <div key={label} className="rounded-lg bg-sunken p-3">
-                  <div className="text-[11px] font-bold uppercase text-muted">{label}</div>
-                  <div className="font-display text-lg font-black tabular">{pace(vma * pct)}</div>
-                  <div className="text-[10px] font-bold text-muted">/km</div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-muted">Allures sur route plate, à titre indicatif. En trail, fiez-vous plutôt à la FC et aux sensations.</p>
-          </Card>
-        </aside>
+        )}
       </div>
     </div>
   );

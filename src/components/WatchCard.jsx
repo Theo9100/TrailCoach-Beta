@@ -12,7 +12,7 @@ const TROUBLESHOOTING = [
   'Sorties manquantes ? Celles qui arrivent par Strava ne peuvent pas être transmises : reliez directement la marque de la montre.',
 ];
 
-export default function WatchCard({ intervals, setIntervals, onSendPlan }) {
+export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = false }) {
   const [key, setKey] = useState('');
   const [status, setStatus] = useState({ state: 'idle' }); // idle | loading | error
   const [sending, setSending] = useState(null);
@@ -57,17 +57,7 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan }) {
     />
   );
 
-  return (
-    <Card className="p-5 sm:p-6">
-      <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-accent/10 text-accent"><Watch className="h-5 w-5" /></div>
-        <div>
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Montre connectée</h3>
-          <p className="text-sm font-semibold">Suunto, Garmin, Coros… via Intervals.icu</p>
-        </div>
-      </div>
-
-      {intervals ? (
+  const body = intervals ? (
         <div className="mt-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunken/40 p-4">
             <div className="flex items-center gap-2 text-sm font-bold">
@@ -77,7 +67,7 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan }) {
             <Button variant="ghost" size="sm" onClick={() => setIntervals(null)}><Unplug className="h-4 w-4" /> Déconnecter</Button>
           </div>
           <p className="text-sm text-muted">
-            Envoyez une semaine depuis « Mon Programme », ou tout le programme à venir d'un coup. Les séances arrivent dans votre calendrier Intervals.icu, puis sur la montre à sa prochaine synchronisation.
+            Envoyez une semaine depuis « Mon Programme », ou tout le programme d’un coup. La montre les reçoit à sa prochaine synchronisation.
           </p>
           <Button onClick={sendAll} disabled={sending?.state === 'loading'}>
             {sending?.state === 'loading' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -115,7 +105,20 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan }) {
         </div>
       ) : (
         <div className="mt-5">{guide}</div>
-      )}
+      );
+
+  // Dans les Réglages, la carte s'affiche dans un bandeau déroulant : ni cadre ni en-tête
+  if (bare) return <div className="[&>*:first-child]:mt-0">{body}</div>;
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-xl bg-accent/10 text-accent"><Watch className="h-5 w-5" /></div>
+        <div>
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Montre connectée</h3>
+          <p className="text-sm font-semibold">Suunto, Garmin, Coros… via Intervals.icu</p>
+        </div>
+      </div>
+      {body}
     </Card>
   );
 }
