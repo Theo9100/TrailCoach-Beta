@@ -143,7 +143,7 @@ function SignInForm() {
   );
 }
 
-export default function AccountCard() {
+export default function AccountCard({ bare = false }) {
   const c = useCloud();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -167,29 +167,30 @@ export default function AccountCard() {
     </div>
   );
 
+  // Dans les Réglages, la carte s'affiche dans un bandeau déroulant : ni cadre ni en-tête
+  const shell = (children) => (bare ? <div className="[&>*:first-child]:mt-0">{children}</div> : <Card className="p-5 sm:p-6">{head}{children}</Card>);
+
   if (!cloudConfigured) {
     return (
-      <Card className="p-5 sm:p-6">
-        {head}
-        <p className="mt-4 text-sm text-muted">La sauvegarde en ligne n’est pas encore activée sur cette version de l’app. Vos données restent enregistrées sur cet appareil.</p>
-      </Card>
+      shell(<>
+        <p className="mt-4 text-sm text-muted">Pas encore disponible sur cette version. Vos données restent sur cet appareil.</p>
+      </>)
     );
   }
 
   if (c.status === 'loading') {
-    return <Card className="p-5 sm:p-6">{head}<div className="mt-4 flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</div></Card>;
+    return shell(<><div className="mt-4 flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</div></>);
   }
 
   if (!c.user) {
     return (
-      <Card className="p-5 sm:p-6">
-        {head}
+      shell(<>
         <SignInForm />
         <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Une fois connecté, chaque modification est sauvegardée automatiquement : profil, programme, séances validées, sorties et réglages de course. La clé API Intervals.icu reste uniquement sur chaque appareil.
+          Tout votre suivi est sauvegardé automatiquement. La clé Intervals.icu reste sur l’appareil.
         </p>
-      </Card>
+      </>)
     );
   }
 
@@ -203,8 +204,7 @@ export default function AccountCard() {
         : `Tout est sauvegardé${c.lastSync ? ` · ${ago(c.lastSync)}` : ''}`;
 
   return (
-    <Card className="p-5 sm:p-6">
-      {head}
+    shell(<>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunken/40 p-4">
         <div className="min-w-0">
           <div className="truncate text-sm font-bold">{c.user.email}</div>
@@ -216,7 +216,7 @@ export default function AccountCard() {
         </div>
         <Button variant="ghost" size="sm" onClick={() => syncNow(true)} disabled={c.status === 'syncing' || c.status === 'conflict'}><RefreshCw className="h-4 w-4" /> Synchroniser</Button>
       </div>
-      <p className="mt-3 text-sm text-muted">Chaque modification est sauvegardée automatiquement. Sur un autre téléphone ou ordinateur, connectez-vous avec la même adresse pour retrouver votre programme.</p>
+      <p className="mt-3 text-sm text-muted">Sauvegarde automatique. Sur un autre appareil, connectez-vous avec la même adresse.</p>
       {changing && <NewPasswordForm className="mt-4" onDone={() => setChanging(false)} onCancel={() => setChanging(false)} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="ghost" size="sm" onClick={() => run(signOut)} disabled={busy}><LogOut className="h-4 w-4" /> Se déconnecter</Button>
@@ -234,7 +234,7 @@ export default function AccountCard() {
       </div>
       <p className="mt-2 text-xs text-muted">Se déconnecter laisse vos données sur cet appareil.</p>
       {error && <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--type-vma)' }}>{error}</p>}
-    </Card>
+    </>)
   );
 }
 

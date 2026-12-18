@@ -68,6 +68,7 @@ export default function App() {
   const [history, setHistory] = usePersistentState('history', []); // préparations terminées
   const [bonusLog, setBonusLog] = usePersistentState('bonusLog', []); // séances bonus faites : [{ id, bonusId, date, minutes, at }]
   const [newGoal, setNewGoal] = useState(null);
+  const [settingsSection, setSettingsSection] = useState(null); // bandeau des Réglages à ouvrir (« Connecter ma montre »)
   const [dashView, setDashView] = useState(null); // vue du programme (Bonus, Jour J…) gardée entre les onglets
   const [loginOpen, setLoginOpen] = useState(false); // connexion depuis le questionnaire (nouvel appareil) // { initial, archive } pendant le questionnaire « nouvel objectif »
 
@@ -88,6 +89,9 @@ export default function App() {
   useEffect(() => { startCloud(); }, []);
 
   /* ------------------------------ actions ------------------------------ */
+
+  const goTab = (t) => { setSettingsSection(null); setTab(t); };
+  const openSettings = (section) => { setSettingsSection(section); setTab('settings'); };
 
   const startProgram = (p) => setGenerating({ profile: p, kind: 'create' });
   const updateProfile = (p) => setGenerating({ profile: p, kind: 'update' });
@@ -280,7 +284,7 @@ export default function App() {
             {TABS.map((t) => (
               <button
                 key={t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => goTab(t.id)}
                 aria-current={tab === t.id ? 'page' : undefined}
                 aria-label={t.label}
                 title={t.label}
@@ -314,7 +318,7 @@ export default function App() {
             syncInfo={intervalsSync}
             onSendWeek={sendWeek}
             activities={activities}
-            onConnectWatch={() => setTab('settings')}
+            onConnectWatch={() => openSettings('watch')}
             moves={moves}
             onMove={(id, day) => setMoves((prev) => { const next = { ...prev }; if (day == null) delete next[id]; else next[id] = day; return next; })}
             onFeedback={(id, patch) => setCompletions((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], ...patch } } : prev))}
@@ -348,7 +352,7 @@ export default function App() {
             syncState={syncState}
             lastSync={activitySync}
             onSync={syncActivities}
-            onConnectWatch={() => setTab('settings')}
+            onConnectWatch={() => openSettings('watch')}
             onRemoveActivity={removeActivity}
             completions={completions}
             onLink={linkActivity}
@@ -362,12 +366,13 @@ export default function App() {
             intervals={intervals}
             setIntervals={setIntervals}
             onSendPlan={sendWholePlan}
+            openSection={settingsSection}
             stats={{ activities: activities.length, completed: Object.values(completions).filter((c) => c.done).length }}
           />
         )}
       </main>
 
-      <GlassTabBar tabs={TABS} active={tab} onChange={setTab} />
+      <GlassTabBar tabs={TABS} active={tab} onChange={goTab} />
       <ConflictDialog />
       <RecoveryDialog />
     </div>

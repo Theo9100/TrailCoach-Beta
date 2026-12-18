@@ -20,7 +20,7 @@ export function CurrentVolumeFields({ data, set, before = false }) {
         step={1}
         value={km}
         onChange={(currentKm) => set({ currentKm })}
-        hint="Moyenne des 4 dernières semaines, même approximative. Le plan démarre de là."
+        hint="Moyenne des 4 dernières semaines, à peu près."
       />
       <RangeField
         label={before ? 'Sorties par semaine avant le programme' : 'Sorties par semaine en ce moment'}
@@ -32,7 +32,7 @@ export function CurrentVolumeFields({ data, set, before = false }) {
         onChange={(currentRuns) => set({ currentRuns })}
       />
       <div>
-        <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">Blessure ou arrêt de plus de 3 semaines ces 3 derniers mois ?</span>
+        <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">Arrêt de plus de 3 semaines ces 3 derniers mois ?</span>
         <Segmented options={[{ value: false, label: 'Non' }, { value: true, label: 'Oui' }]} value={!!data.recentInjury} onChange={(recentInjury) => set({ recentInjury })} />
       </div>
     </>
@@ -43,7 +43,7 @@ export function AgeField({ data, set }) {
   const age = Number(data.age);
   const suggestion = age >= 12 && age <= 90 ? fcMaxFromAge(age) : null;
   return (
-    <Field label="Âge" hint={suggestion ? null : 'Facultatif : il sert à adapter la récupération et à estimer la FC max.'}>
+    <Field label="Âge" hint={suggestion ? null : 'Facultatif, pour estimer la FC max.'}>
       <div className="flex flex-wrap items-center gap-3">
         <input type="number" inputMode="numeric" min="12" max="90" className={cx(inputClass, 'w-28')} value={data.age ?? ''} placeholder="Ex. 34" onChange={(e) => set({ age: e.target.value === '' ? '' : Number(e.target.value) })} />
         {suggestion && suggestion !== Number(data.fcMax) && (
@@ -71,7 +71,7 @@ export function HealthAdvice({ profile, className }) {
           </div>
         );
       })}
-      <p className="text-xs leading-relaxed text-muted">Programme indicatif, calculé par des règles générales : il ne remplace ni un entraîneur ni un avis médical. En cas de douleur inhabituelle, de malaise ou d’essoufflement anormal, arrêtez-vous et consultez.</p>
+      <p className="text-xs leading-relaxed text-muted">Programme indicatif, pas un avis médical. Douleur ou malaise : arrêtez-vous et consultez.</p>
     </div>
   );
 }
