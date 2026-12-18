@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Download, Share2, X } from 'lucide-react';
-import { Button, Overlay, Segmented } from './ui';
+import { Button, Overlay, Segmented, SheetCloseButton } from './ui';
 import { FORMATS, canvasToBlob, drawShareCard } from '../lib/sharecard';
 
 /** Aperçu de la carte de partage, avec choix du format, partage natif et téléchargement. */
@@ -53,13 +53,13 @@ export default function ShareModal({ data, onClose }) {
 
   return (
     <Overlay label="Partager" onClose={onClose}>
-      <div className="rise flex max-h-[100dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-3xl">
+      <div className="flex max-h-[100dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl sm:rounded-3xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Carte de partage</div>
             <div className="text-sm font-extrabold">Montrez votre entraînement</div>
           </div>
-          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink" aria-label="Fermer"><X className="h-5 w-5" /></button>
+          <SheetCloseButton onClose={onClose} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink" aria-label="Fermer"><X className="h-5 w-5" /></SheetCloseButton>
         </div>
 
         <div className="space-y-4 overflow-y-auto p-5">

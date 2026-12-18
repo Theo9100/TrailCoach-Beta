@@ -19,6 +19,8 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
   const [tenK, setTenK] = useState('');
+  const [dir, setDir] = useState('rise'); // sens de la dernière navigation entre étapes
+  const go = (next) => { setDir(next > step ? 'slide-from-right' : 'slide-from-left'); setStep(next); };
   const set = (patch) => setData((d) => ({ ...d, ...patch }));
 
   const minDate = toISODate(addDays(new Date(), 14));
@@ -90,7 +92,7 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
             </div>
           </div>
 
-          <div key={step} className="rise mt-8 flex-1 space-y-6">
+          <div key={step} className={cx(dir, 'mt-8 flex-1 space-y-6')}>
             {step === 0 && (
               <>
                 <header>
@@ -200,12 +202,12 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
           {blockedReason && <p className="mt-8 text-center text-xs font-semibold text-muted" role="status">{blockedReason}</p>}
           <div className={cx('flex gap-3 pb-safe', blockedReason ? 'mt-3' : 'mt-8')}>
             {step > 0 && (
-              <Button variant="ghost" size="lg" onClick={() => setStep(step - 1)}>
+              <Button variant="ghost" size="lg" onClick={() => go(step - 1)}>
                 <ArrowLeft className="h-4 w-4" /> Retour
               </Button>
             )}
             {step < LAST ? (
-              <Button size="lg" className="flex-1" disabled={!canNext} onClick={() => setStep(step + 1)}>
+              <Button size="lg" className="flex-1" disabled={!canNext} onClick={() => go(step + 1)}>
                 Continuer <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (

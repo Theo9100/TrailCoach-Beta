@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, CheckCircle2, ChevronDown, Loader2, Send, Unplug, Watch } from 'lucide-react';
-import { Button, Card, cx } from './ui';
+import { Button, Card, Collapse, cx } from './ui';
 import { testConnection } from '../lib/intervals';
 import { usePersistentState } from '../lib/storage';
 import IntervalsGuide, { BRANDS, BrandTabs, NumberedList } from './IntervalsGuide';
@@ -92,11 +92,11 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = 
             <button type="button" onClick={() => setHelpOpen(!helpOpen)} aria-expanded={helpOpen} className="inline-flex items-center gap-1.5 text-xs font-bold text-muted hover:text-ink">
               Un problème ? Les 4 points à vérifier <ChevronDown className={cx('h-3.5 w-3.5 transition', helpOpen && 'rotate-180')} />
             </button>
-            {helpOpen && (
-              <ul className="rise mt-2 space-y-1.5 text-sm text-muted">
+            <Collapse open={helpOpen}>
+              <ul className="mt-2 space-y-1.5 text-sm text-muted">
                 {TROUBLESHOOTING.map((t) => <li key={t} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted" />{t}</li>)}
               </ul>
-            )}
+            </Collapse>
           </div>
 
           {guideOpen

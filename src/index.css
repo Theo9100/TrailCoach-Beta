@@ -228,16 +228,93 @@ input[type='date']::-webkit-calendar-picker-indicator {
   filter: invert(1);
 }
 
+/* ------------------------------------------------------------------ */
+/* Mouvement façon iOS : ressorts et courbes des feuilles de l'iPhone    */
+/* ------------------------------------------------------------------ */
+:root {
+  /* Courbe des feuilles et des transitions système d'iOS */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Ressorts (repli pour les navigateurs sans linear()) */
+  --spring: cubic-bezier(0.25, 1, 0.4, 1.02);
+  --spring-bouncy: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --spring-duration: 0.58s;
+  --spring-bouncy-duration: 0.74s;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* Ressort amorti à 82 % (réponse 0,42 s), comme les animations par défaut de SwiftUI */
+    --spring: linear(0, 0.035, 0.121, 0.231, 0.351, 0.468, 0.576, 0.671, 0.752, 0.819, 0.872, 0.914, 0.946, 0.969, 0.986, 0.997, 1.004, 1.008, 1.01, 1.011, 1.011, 1.01, 1.009, 1.007, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+    /* Ressort plus vif (amorti à 70 %) pour les petits éléments : coches, pastilles */
+    --spring-bouncy: linear(0, 0.05, 0.169, 0.319, 0.475, 0.62, 0.745, 0.846, 0.923, 0.977, 1.013, 1.034, 1.044, 1.046, 1.043, 1.037, 1.03, 1.023, 1.016, 1.011, 1.006, 1.003, 1.001, 0.999, 0.998, 0.998, 0.998, 0.998, 0.999, 0.999, 1);
+  }
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Apparition d'un bloc : fondu, léger glissement et mise à l'échelle sur un ressort */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
 .rise {
-  animation: rise 0.35s ease-out both;
+  animation: rise var(--spring-duration) var(--spring) both;
 }
 
+/* Changement d'onglet : fondu enchaîné rapide, comme une barre d'onglets iOS */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.page-in { animation: page-in 0.45s var(--ease-ios) both; }
+
+/* Cascade : les éléments d'une liste arrivent l'un après l'autre */
+.stagger > * { animation: rise var(--spring-duration) var(--spring) both; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Changement de semaine : la semaine glisse depuis le côté où l'on va */
+@keyframes slide-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes slide-from-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.slide-from-right { animation: slide-from-right 0.5s var(--ease-ios) both; }
+.slide-from-left { animation: slide-from-left 0.5s var(--ease-ios) both; }
+
+/* Appui : l'élément s'enfonce légèrement puis revient sur un ressort */
+.press { transition: transform var(--spring-duration) var(--spring), background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.2s, box-shadow 0.2s; }
+.press:active:not(:disabled) { transform: scale(0.96); transition-duration: 0.12s; transition-timing-function: ease-out; }
+.press-soft { transition: transform var(--spring-duration) var(--spring), background-color 0.2s; }
+.press-soft:active { transform: scale(0.985); transition-duration: 0.15s; transition-timing-function: ease-out; }
+
+/* Coche validée : pastille qui « pop » et trait qui se dessine */
+@keyframes check-pop { 0% { transform: scale(0.6); } 100% { transform: scale(1); } }
+.check-pop { animation: check-pop var(--spring-bouncy-duration) var(--spring-bouncy) backwards; }
+.check-draw path, .check-draw polyline { stroke-dasharray: 24; stroke-dashoffset: 24; animation: check-draw 0.35s 0.08s ease-out forwards; }
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+
+/* Feuilles modales (bas de l'écran sur téléphone, fenêtre centrée sur ordinateur) */
+@keyframes sheet-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+.sheet-backdrop { animation: sheet-backdrop-in 0.35s ease-out backwards; transition: opacity 0.3s ease-in; }
+.sheet-backdrop.is-closing { opacity: 0; }
+/* « backwards » : une fois entrée, la feuille suit le doigt et peut repartir vers le bas */
+.sheet-panel { animation: sheet-up 0.5s var(--ease-ios) backwards; transition: transform 0.32s var(--ease-ios), opacity 0.25s ease-in; }
+.sheet-panel.is-dragging { transition: none; }
+.sheet-panel.is-closing { transform: translateY(100%); }
+@media (min-width: 640px) {
+  .sheet-panel { animation: sheet-pop 0.5s var(--spring) backwards; }
+  .sheet-panel.is-closing { transform: scale(0.96); opacity: 0; }
+}
+
+/* Ouverture plein écran (séance guidée) : zoom léger, comme une app qui s'ouvre */
+.zoom-in { animation: sheet-pop 0.5s var(--spring) both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .rise { animation: none; }
+  .zoom-in, .rise, .page-in, .stagger > *, .slide-from-right, .slide-from-left, .check-pop, .sheet-panel, .sheet-backdrop { animation: none; }
+  .check-draw path, .check-draw polyline { animation: none; stroke-dashoffset: 0; }
   * { transition: none !important; }
 }
 

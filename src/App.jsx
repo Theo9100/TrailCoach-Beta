@@ -301,7 +301,7 @@ export default function App() {
         </div>
       </header>
 
-      <main key={tab} className="rise mx-auto max-w-6xl px-4 py-6 sm:py-8">
+      <main key={tab} className="page-in mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {tab === 'dashboard' && (
           <Dashboard
             profile={profile}
