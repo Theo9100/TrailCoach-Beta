@@ -68,6 +68,7 @@ export default function App() {
   const [history, setHistory] = usePersistentState('history', []); // préparations terminées
   const [bonusLog, setBonusLog] = usePersistentState('bonusLog', []); // séances bonus faites : [{ id, bonusId, date, minutes, at }]
   const [newGoal, setNewGoal] = useState(null);
+  const [dashView, setDashView] = useState(null); // vue du programme (Bonus, Jour J…) gardée entre les onglets
   const [loginOpen, setLoginOpen] = useState(false); // connexion depuis le questionnaire (nouvel appareil) // { initial, archive } pendant le questionnaire « nouvel objectif »
 
   const todayWeek = profile ? currentWeekNumber(profile) : 1;
@@ -124,7 +125,7 @@ export default function App() {
     const volume = recent.length ? { currentKm: Math.round(recent.reduce((t, a) => t + a.distanceKm, 0) / 4), currentRuns: Math.round(recent.length / 4) } : {};
     setNewGoal({
       archive: archiveEntry(recap, finishMinutes, predictedMinutes),
-      initial: { ...profile, ...volume, recentInjury: false, raceName: 'Mon prochain objectif', raceDate: toISODate(addDays(monday, 7 * 11 + 6)), raceTrack: null, prepRaces: [], planStart: toISODate(monday) },
+      initial: { ...profile, ...volume, recentInjury: false, raceName: 'Mon prochain objectif', raceDate: toISODate(addDays(monday, 7 * 11 + 6)), raceTrack: null, prepRaces: [], planStart: toISODate(monday), createdAt: undefined },
     });
     setWizardOpen(true);
   };
@@ -141,6 +142,7 @@ export default function App() {
       setNewGoal(null);
     }
     setViewWeek(currentWeekNumber(p));
+    setDashView(null);
     setWizardOpen(false);
     setTab('dashboard');
   };
@@ -238,6 +240,7 @@ export default function App() {
       <GeneratingScreen
         profile={generating.profile}
         title={generating.kind === 'update' ? 'Mise à jour du programme' : 'Création de votre programme'}
+        quick={generating.kind === 'update'}
         onDone={finishGenerating}
       />
     );
@@ -331,6 +334,8 @@ export default function App() {
             bonusLog={bonusLog}
             onBonusDone={(bonusId, minutes) => setBonusLog((prev) => [{ id: `b${Date.now()}`, bonusId, minutes, date: toISODate(new Date()), at: Date.now() }, ...prev].slice(0, 300))}
             onBonusRemove={(id) => setBonusLog((prev) => prev.filter((e) => e.id !== id))}
+            view={dashView}
+            setView={setDashView}
           />
         )}
         {tab === 'sessions' && (

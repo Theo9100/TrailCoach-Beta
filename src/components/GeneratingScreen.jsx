@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Logo, cx } from './ui';
 import { planSummary, totalWeeksFor } from '../lib/plan';
@@ -14,9 +14,12 @@ const STEPS = [
 /* Profil de montagne dessiné progressivement, parcouru par un coureur. */
 const TRAIL = 'M10 150 L60 120 L95 132 L140 70 L170 92 L205 40 L240 82 L270 66 L310 118 L350 100 L390 150';
 
-export default function GeneratingScreen({ profile, title = 'Création de votre programme', onDone }) {
+export default function GeneratingScreen({ profile, title = 'Création de votre programme', onDone, quick = false }) {
   const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, []);
-  const total = reduced ? 700 : 5500;
+  // Version courte pour une simple mise à jour du profil ; un appui permet toujours de passer
+  const total = reduced ? 700 : quick ? 1600 : 5500;
+  const finished = useRef(false);
+  const finish = () => { if (!finished.current) { finished.current = true; onDone(); } };
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -26,7 +29,7 @@ export default function GeneratingScreen({ profile, title = 'Création de votre 
       const e = t - start;
       setElapsed(e);
       if (e < total) raf = requestAnimationFrame(tick);
-      else setTimeout(onDone, reduced ? 0 : 350);
+      else setTimeout(finish, reduced ? 0 : 350);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -39,7 +42,7 @@ export default function GeneratingScreen({ profile, title = 'Création de votre 
   const { peakKm, peakDPlus } = planSummary(profile);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-night px-6 text-paper" role="status" aria-live="polite">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-night px-6 text-paper" role="status" aria-live="polite" onClick={finish}>
       <div className="topo topo-layer" style={{ filter: 'invert(1)', opacity: 0.08 }} />
       <div className="relative w-full max-w-md">
         <div className="mb-8 flex justify-center"><Logo /></div>
@@ -74,7 +77,7 @@ export default function GeneratingScreen({ profile, title = 'Création de votre 
 
         <h2 className="font-display mt-6 text-center text-3xl font-black">{title}</h2>
         <p className="mt-1 text-center text-sm text-paper/60">
-          {profile.raceName} · {weeks} semaines · pic à {peakKm} km / {peakDPlus} m D+
+          {profile.raceName} · {weeks} semaines · pic à {peakKm} km / {peakDPlus} m D+
         </p>
 
         <div className="mx-auto mt-6 h-1.5 w-full overflow-hidden rounded-full bg-paper/10">
@@ -95,6 +98,7 @@ export default function GeneratingScreen({ profile, title = 'Création de votre 
             );
           })}
         </ul>
+        <p className="mt-8 text-center text-xs font-semibold text-paper/40">Toucher l’écran pour passer</p>
       </div>
     </div>
   );

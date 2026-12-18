@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Calculator, Check, Moon, Sun } from 'lucide-react';
 import { Button, Card, Field, Logo, RangeField, Segmented, cx, inputClass } from './ui';
 import { LEVELS, PHASES, buildMacroCycle, planSummary, totalWeeksFor, vmaFrom10k } from '../lib/plan';
@@ -11,7 +11,13 @@ const LAST = STEPS.length - 1;
 
 export default function Onboarding({ initial, onComplete, onSkip, dark, onToggleTheme, canCancel, onCancel, onLogin }) {
   const [step, setStep] = useState(0);
-  const [data, setData] = useState(() => ({ ...initial, currentKm: initial.currentKm ?? 20, currentRuns: initial.currentRuns ?? 3, recentInjury: !!initial.recentInjury, planStart: toISODate(mondayOf(new Date())) }));
+  const [data, setData] = useState(() => ({ ...initial, currentKm: initial.currentKm ?? 20, currentRuns: initial.currentRuns ?? 3, recentInjury: !!initial.recentInjury, planStart: (canCancel && initial.planStart) || toISODate(mondayOf(new Date())) }));
+  // Chaque nouvelle étape s'ouvre en haut de la page (sinon on arrive au milieu du formulaire)
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step]);
   const [tenK, setTenK] = useState('');
   const set = (patch) => setData((d) => ({ ...d, ...patch }));
 
@@ -26,6 +32,7 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
   const estimatedVma = vmaFrom10k(Number(tenK));
 
   const canNext = step === 0 ? data.name.trim().length > 0 : step === 2 ? !dateError && data.raceName.trim() : true;
+  const blockedReason = canNext ? null : step === 0 ? 'Indiquez un prénom ou un pseudo pour continuer.' : dateError || 'Donnez un nom à la course pour continuer.';
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -77,8 +84,8 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
               {onLogin && step === 0 && <Button variant="subtle" size="sm" className="whitespace-nowrap" onClick={onLogin}>Se connecter</Button>}
               {canCancel ? (
                 <Button variant="ghost" size="sm" onClick={onCancel}>Annuler</Button>
-              ) : (
-                <Button variant="ghost" size="sm" onClick={onSkip}>Passer</Button>
+              ) : step === 0 && (
+                <Button variant="ghost" size="sm" onClick={onSkip} title="Créer un programme type sans répondre aux questions">Passer</Button>
               )}
             </div>
           </div>
@@ -149,8 +156,8 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
                 <Field label="Date de la course" hint={dateError || `${formatLongDate(data.raceDate)} · ${weeks} semaines de préparation`}>
                   <input type="date" className={cx(inputClass, dateError && 'border-[color:var(--type-vma)]')} min={minDate} max={maxDate} value={data.raceDate} onChange={(e) => set({ raceDate: e.target.value })} />
                 </Field>
-                <RangeField label="Distance" unit="km" min={10} max={170} step={1} value={data.distance} onChange={(distance) => set({ distance })} hint={data.raceTrack ? 'Valeur lue dans le tracé GPX, modifiable.' : undefined} />
-                <RangeField label="Dénivelé positif" unit="m D+" min={100} max={10000} step={50} value={data.elevation} onChange={(elevation) => set({ elevation })} hint={`${Math.round(data.elevation / Math.max(1, data.distance))} m de D+ par km`} />
+                <RangeField label="Distance" unit="km" min={10} max={170} step={1} inputStep={0.1} value={data.distance} onChange={(distance) => set({ distance })} hint={data.raceTrack ? 'Valeur lue dans le tracé GPX, modifiable.' : undefined} />
+                <RangeField label="Dénivelé positif" unit="m D+" min={100} max={10000} step={50} inputStep={10} value={data.elevation} onChange={(elevation) => set({ elevation })} hint={`${Math.round(data.elevation / Math.max(1, data.distance))} m de D+ par km`} />
               </>
             )}
 
@@ -179,7 +186,7 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
                       <div key={w.number} className="flex-1 rounded-t-sm" style={{ height: `${Math.max(8, w.load * 100)}%`, background: PHASES[w.phase].color, opacity: w.isRecovery ? 0.45 : 1 }} />
                     ))}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-muted">
+                  <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-muted">
                     {Object.values(PHASES).map((ph) => (
                       <span key={ph.key} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: ph.color }} />{ph.label}</span>
                     ))}
@@ -190,7 +197,8 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
             )}
           </div>
 
-          <div className="mt-8 flex gap-3 pb-safe">
+          {blockedReason && <p className="mt-8 text-center text-xs font-semibold text-muted" role="status">{blockedReason}</p>}
+          <div className={cx('flex gap-3 pb-safe', blockedReason ? 'mt-3' : 'mt-8')}>
             {step > 0 && (
               <Button variant="ghost" size="lg" onClick={() => setStep(step - 1)}>
                 <ArrowLeft className="h-4 w-4" /> Retour
@@ -201,7 +209,7 @@ export default function Onboarding({ initial, onComplete, onSkip, dark, onToggle
                 Continuer <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button size="lg" className="flex-1" onClick={() => onComplete({ ...data, name: data.name.trim(), raceName: data.raceName.trim(), createdAt: toISODate(new Date()) })}>
+              <Button size="lg" className="flex-1" onClick={() => onComplete({ ...data, name: data.name.trim(), raceName: data.raceName.trim(), createdAt: data.createdAt || toISODate(new Date()) })}>
                 Créer mon programme <Check className="h-4 w-4" />
               </Button>
             )}

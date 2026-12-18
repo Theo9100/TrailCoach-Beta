@@ -7,6 +7,9 @@ import { SESSION_TYPES } from '../lib/plan';
 import { compareToSession, parseGpx } from '../lib/gpx';
 import { daysBetween, formatDuration, formatKm, formatLongDate, formatShortDate, pace } from '../lib/format';
 
+
+/** Écran tactile (téléphone, tablette) : on n'y glisse pas de fichiers. */
+const TOUCH = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 export default function ActivitiesTab({ profile, plan, activities, onAddActivities, onRemoveActivity, completions, onLink, intervals, syncState, lastSync, onSync, onConnectWatch }) {
   const [selectedId, setSelectedId] = useState(activities[0]?.id ?? null);
   const [errors, setErrors] = useState([]);
@@ -96,7 +99,9 @@ export default function ActivitiesTab({ profile, plan, activities, onAddActiviti
           <div className="flex items-center gap-4">
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent"><UploadCloud className="h-6 w-6" /></div>
             <div>
-              <div className="font-extrabold">{intervals ? 'Ou glissez un fichier GPX ici' : 'Glissez vos fichiers GPX ici'}</div>
+              <div className="font-extrabold">{TOUCH
+                ? (intervals ? 'Ou importez un fichier GPX' : 'Importez vos fichiers GPX')
+                : (intervals ? 'Ou glissez un fichier GPX ici' : 'Glissez vos fichiers GPX ici')}</div>
               <div className="text-sm text-muted">Exports Garmin, Suunto, Coros, Strava… Distance, D+, durée et FC sont lus directement dans le fichier, sans rien envoyer.</div>
             </div>
           </div>

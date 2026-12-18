@@ -87,8 +87,8 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
               </Field>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <RangeField label="Distance" unit="km" min={10} max={170} step={1} value={draft.distance} onChange={(v) => set({ distance: v })} />
-              <RangeField label="D+" unit="m" min={100} max={10000} step={50} value={draft.elevation} onChange={(v) => set({ elevation: v })} />
+              <RangeField label="Distance" unit="km" min={10} max={170} step={1} inputStep={0.1} value={draft.distance} onChange={(v) => set({ distance: v })} />
+              <RangeField label="D+" unit="m" min={100} max={10000} step={50} inputStep={10} value={draft.elevation} onChange={(v) => set({ elevation: v })} />
             </div>
           </Card>
 
@@ -146,13 +146,16 @@ export default function ProfileTab({ profile, onSave, onRestartWizard, onVmaTest
             </Button>
           </Card>
 
-          <div className="glass sticky bottom-28 z-10 flex items-center gap-3 rounded-2xl p-3 md:bottom-4">
-            <div className="flex-1 text-xs font-semibold text-muted">
-              {saved && !dirty ? 'Profil enregistré, programme mis à jour.' : dirty ? `Nouveau plan : ${dateError ? '–' : totalWeeksFor(draft)} semaines, pic à ${peaks.peakKm} km / ${peaks.peakDPlus} m D+` : 'Aucune modification'}
+          {/* Barre d'enregistrement : n'apparaît qu'en cas de modification (sinon elle masquait les champs) */}
+          {(dirty || saved) && (
+            <div className="glass rise sticky bottom-28 z-10 flex items-center gap-3 rounded-2xl p-3 md:bottom-4">
+              <div className="flex-1 text-xs font-semibold text-muted">
+                {!dirty ? 'Profil enregistré, programme mis à jour.' : dateError || `Nouveau plan : ${totalWeeksFor(draft)} semaines, pic à ${peaks.peakKm} km / ${peaks.peakDPlus} m D+`}
+              </div>
+              {dirty && <Button variant="ghost" size="sm" onClick={() => setDraft(profile)}>Annuler</Button>}
+              {dirty && <Button type="submit" size="sm" disabled={!!dateError}><Save className="h-4 w-4" /> Enregistrer</Button>}
             </div>
-            {dirty && <Button variant="ghost" size="sm" onClick={() => setDraft(profile)}>Annuler</Button>}
-            <Button type="submit" size="sm" disabled={!dirty || !!dateError}><Save className="h-4 w-4" /> Enregistrer</Button>
-          </div>
+          )}
         </form>
 
         <aside className="space-y-6">

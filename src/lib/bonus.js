@@ -13,7 +13,7 @@ export const CATEGORIES = {
   gainage: { label: 'Gainage', color: 'var(--type-renfo)', hint: 'Un tronc stable pour garder sa foulée en fin de course.' },
   chevilles: { label: 'Chevilles & pieds', color: 'var(--type-ef)', hint: 'Équilibre et rebond : moins d’entorses sur les sentiers.' },
   force: { label: 'Force en côte', color: 'var(--accent)', hint: 'Des jambes puissantes pour les longues montées.' },
-  mobilite: { label: 'Mobilité', color: 'var(--type-recup)', hint: 'Délier hanches et dos, récupérer en bougeant.' },
+  mobilite: { label: 'Mobilité', color: 'var(--type-recup)', strong: 'color-mix(in srgb, var(--type-recup) 72%, rgb(var(--ink)))', hint: 'Délier hanches et dos, récupérer en bougeant.' },
 };
 
 export const INTENSITY = {
