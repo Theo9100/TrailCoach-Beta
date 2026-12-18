@@ -7,6 +7,9 @@ import { formatDuration, formatKm, formatShortDate, pace } from '../lib/format';
 
 const KIND_COLOR = { Montée: 'var(--type-vma)', Descente: 'var(--type-long)', Roulant: 'var(--type-ef)' };
 
+/** Nom d'une section : type de terrain avec un tracé, simple tronçon kilométrique sans. */
+const sectionLabel = (x, fromTrack) => (fromTrack ? `${x.index}. ${x.kind}` : `Km ${formatKm(x.toKm - x.km)} → ${formatKm(x.toKm)}`);
+
 export default function RaceDay({ profile, settings, setSettings, gear, setGear, activities = [] }) {
   const s = { start: '08:00', factor: 1, cutoff: '', useRuns: true, ...settings };
   const calibration = useMemo(() => trailCalibration(activities, profile), [activities, profile]);
@@ -42,7 +45,9 @@ export default function RaceDay({ profile, settings, setSettings, gear, setGear,
           <Stat label="Temps estimé" value={formatDuration(plan.totalMinutes)} accent />
           <Stat label="Arrivée" value={clockAt(s.start, plan.totalMinutes)} />
           <Stat label="Allure moyenne" value={pace(Number(profile.distance) / (plan.totalMinutes / 60))} unit="/km" />
-          <Stat label="Sections" value={plan.sections.length} />
+          {plan.fromTrack
+            ? <Stat label="Sections" value={plan.sections.length} />
+            : <Stat label="Dénivelé" value={profile.elevation} unit="m D+" />}
         </div>
 
         <Calibration calibration={calibration} refined={refined} theory={theory} total={plan.totalMinutes} onToggle={() => set({ useRuns: !s.useRuns })} />
@@ -75,7 +80,37 @@ export default function RaceDay({ profile, settings, setSettings, gear, setGear,
           </div>
         )}
 
-        <div className="mt-5 overflow-x-auto">
+        {!plan.fromTrack && (
+          <p className="mt-5 text-xs font-semibold text-muted">
+            Sans tracé, le parcours est découpé en tronçons réguliers et le dénivelé y est réparti uniformément : les temps de passage sont indicatifs.
+          </p>
+        )}
+
+        {/* Téléphone : une carte par tronçon (le tableau débordait) */}
+        <ol className="mt-4 divide-y divide-line/60 sm:hidden">
+          {plan.sections.map((x) => (
+            <li key={x.index} className="flex items-start justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  {plan.fromTrack && <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />}
+                  {sectionLabel(x, plan.fromTrack)}
+                </div>
+                <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs font-semibold text-muted tabular">
+                  <span>{formatKm(x.km)} km</span>
+                  <span><span className="text-accent">+{x.gain}</span> / −{x.loss} m</span>
+                  <span>{formatDuration(x.minutes)}</span>
+                </div>
+                <div className="mt-0.5 text-xs text-muted tabular">{x.carbs} g de glucides · {x.water} ml d’eau</div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="font-display text-lg font-extrabold leading-none tabular">{clockAt(s.start, x.cumMinutes)}</div>
+                <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-muted">km {formatKm(x.toKm)}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-5 hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[560px] text-sm tabular">
             <thead>
               <tr className="border-b border-line text-left text-[11px] font-bold uppercase tracking-wider text-muted">
@@ -87,8 +122,8 @@ export default function RaceDay({ profile, settings, setSettings, gear, setGear,
               {plan.sections.map((x) => (
                 <tr key={x.index} className="border-b border-line/60 last:border-0">
                   <td className="py-2.5 pr-3 font-bold">
-                    <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />
-                    {x.index}. {x.kind}
+                    {plan.fromTrack && <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: KIND_COLOR[x.kind] }} />}
+                    {sectionLabel(x, plan.fromTrack)}
                   </td>
                   <td className="py-2.5 pr-3">{formatKm(x.toKm)} <span className="text-xs text-muted">(+{formatKm(x.km)})</span></td>
                   <td className="py-2.5 pr-3"><span className="text-accent">+{x.gain}</span> / −{x.loss} m</td>

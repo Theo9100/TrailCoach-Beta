@@ -19,16 +19,23 @@ import { estimateVma } from '../lib/adapt';
 import { addDays } from '../lib/format';
 import { DAYS_SHORT, daysBetween, formatDuration, formatKm, formatLongDate, formatShortDate, toDate, toISODate } from '../lib/format';
 
-export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayWeek, completions, toggleCompletion, adjustments, setAdjustment, activitiesById, intervals, syncInfo, onSendWeek, onConnectWatch, activities = [], moves = {}, onMove, onFeedback, raceSettings, setRaceSettings, gear, setGear, onApplyVma, fatigue, onDismissRecal, vmaTests = [], onVmaTest, raceResult, setRaceResult, history = [], onNewGoal, bonusLog = [], onBonusDone, onBonusRemove }) {
+export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayWeek, completions, toggleCompletion, adjustments, setAdjustment, activitiesById, intervals, syncInfo, onSendWeek, onConnectWatch, activities = [], moves = {}, onMove, onFeedback, raceSettings, setRaceSettings, gear, setGear, onApplyVma, fatigue, onDismissRecal, vmaTests = [], onVmaTest, raceResult, setRaceResult, history = [], onNewGoal, bonusLog = [], onBonusDone, onBonusRemove, view: savedView, setView: setSavedView }) {
   const week = plan[viewWeek - 1];
   const daysLeft = daysBetween(new Date(), profile.raceDate);
   const courseSession = plan[plan.length - 1]?.sessions.find((x) => x.type === 'COURSE');
   const raceDone = daysLeft < 0 || !!completions[courseSession?.id]?.done;
-  const [view, setView] = useState(raceDone ? 'recap' : 'plan');
+  const [localView, setLocalView] = useState(null);
+  // La vue choisie (Bonus, Jour J, Suivi…) est gardée quand on passe sur un autre onglet puis revient
+  const view = (setSavedView ? savedView : localView) ?? (raceDone ? 'recap' : 'plan');
+  const setView = setSavedView || setLocalView;
   const [share, setShare] = useState(null);
   const shownView = (view === 'recap' && !raceDone) || (view === 'bonus' && raceDone) ? 'plan' : view;
   const today = toISODate(new Date());
 
+  const since = profile.createdAt || '';
+  // Séances tombées avant la création du programme (plan créé en milieu de semaine) : hors suivi
+  const beforeStart = (s) => !!since && s.date < since && !completions[s.id]?.done;
+  const activeSessions = week.sessions.filter((s) => !beforeStart(s));
   const done = week.sessions.filter((s) => completions[s.id]?.done);
   const actual = done.reduce(
     (acc, s) => {
@@ -39,7 +46,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
     },
     { km: 0, dplus: 0 },
   );
-  const completion = week.sessions.length ? Math.round((done.length / week.sessions.length) * 100) : 0;
+  const completion = activeSessions.length ? Math.round((done.length / activeSessions.length) * 100) : 0;
   const maxKm = Math.max(...plan.map((w) => w.targetKm), 1);
   const lastDay = toISODate(new Date(toDate(week.startDate).getTime() + 6 * 864e5));
 
@@ -48,25 +55,25 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
       {/* En-tête objectif */}
       <Card className="relative overflow-hidden">
         <div className="topo topo-layer" />
-        <div className="relative grid gap-6 p-6 sm:p-8 md:grid-cols-[1fr_auto] md:items-end">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
-              <Flag className="h-3.5 w-3.5 text-accent" />
-              {profile.name ? `Objectif de ${profile.name}` : 'Objectif'} · {formatLongDate(profile.raceDate)}
+        <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 p-5 sm:gap-6 sm:p-8 md:items-end">
+          <div className="min-w-0">
+            <div className="flex items-start gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+              <Flag className="mt-px h-3.5 w-3.5 shrink-0 text-accent" />
+              <span>{profile.name ? `Objectif de ${profile.name}` : 'Objectif'} · {formatLongDate(profile.raceDate)}</span>
             </div>
-            <h1 className="font-display mt-2 text-4xl sm:text-5xl font-black leading-[0.95]">{profile.raceName}</h1>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-bold">
+            <h1 className="font-display mt-2 text-3xl sm:text-5xl font-black leading-[0.95] break-words">{profile.raceName}</h1>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold sm:gap-x-5">
               <span className="inline-flex items-center gap-1.5"><Route className="h-4 w-4 text-muted" />{String(profile.distance).replace('.', ',')} km</span>
               <span className="inline-flex items-center gap-1.5 text-accent"><Mountain className="h-4 w-4" />{profile.elevation} m D+</span>
               <span className="text-muted">{profile.level} · VMA {String(profile.vma).replace('.', ',')} km/h</span>
             </div>
           </div>
           <div className="flex items-end gap-6">
-            <div className="md:text-right">
-              <div className="font-display text-6xl sm:text-7xl font-black leading-none tabular text-accent">
+            <div className="text-right">
+              <div className="font-display text-5xl sm:text-7xl font-black leading-none tabular text-accent">
                 {daysLeft > 0 ? daysLeft : daysLeft === 0 ? 'J' : '✓'}
               </div>
-              <div className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-muted">
+              <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted sm:text-xs">
                 {daysLeft > 0 ? (daysLeft > 1 ? 'jours restants' : 'jour restant') : daysLeft === 0 ? "C'est aujourd'hui !" : 'Course terminée'}
               </div>
             </div>
@@ -75,25 +82,25 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
 
         {profile.raceTrack && (
           <div className="relative border-t border-line">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-6 pt-4 sm:px-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 sm:px-8">
               <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Profil du parcours</span>
               <span className="text-xs font-semibold text-muted">{courseSummary(profile.raceTrack)}</span>
             </div>
-            <CourseProfile track={profile.raceTrack} height={110} className="mt-2" />
+            <CourseProfile track={profile.raceTrack} height={110} className="mt-2 max-sm:!h-[72px]" />
           </div>
         )}
 
         {/* Vue d'ensemble de la saison */}
-        <div className="relative border-t border-line px-6 pb-5 pt-4 sm:px-8">
+        <div className="relative border-t border-line px-5 pb-5 pt-4 sm:px-8">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Plan complet · {plan.length} semaines</span>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-muted">
+            <div className="hidden flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-muted sm:flex">
               {Object.values(PHASES).map((ph) => (
                 <span key={ph.key} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: ph.color }} />{ph.label}</span>
               ))}
             </div>
           </div>
-          <div className="flex h-20 items-end gap-1" role="tablist" aria-label="Semaines du programme">
+          <div className="-mx-0.5 flex h-16 items-end sm:h-20" role="tablist" aria-label="Semaines du programme">
             {plan.map((w) => {
               const selected = w.number === viewWeek;
               return (
@@ -103,7 +110,8 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
                   aria-selected={selected}
                   onClick={() => setViewWeek(w.number)}
                   title={`Semaine ${w.number} · ${PHASES[w.phase].label} · ${w.targetKm} km · ${w.targetDPlus} m D+`}
-                  className="group relative flex h-full flex-1 flex-col justify-end"
+                  aria-label={`Semaine ${w.number}`}
+                  className="group relative flex h-full min-w-0 flex-1 flex-col justify-end px-0.5"
                 >
                   <span
                     className={cx('block w-full rounded-t-[3px] transition-all group-hover:opacity-100', selected ? 'opacity-100' : 'opacity-70')}
@@ -120,11 +128,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
               );
             })}
           </div>
-          <div className="mt-3 flex justify-between text-[10px] font-bold text-muted tabular">
-            <span>S1</span>
-            <span>• Aujourd'hui : S{todayWeek}</span>
-            <span>S{plan.length}</span>
-          </div>
+          <WeekAxis count={plan.length} todayWeek={todayWeek} />
         </div>
       </Card>
 
@@ -243,9 +247,19 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
               <span className="font-display text-2xl font-extrabold tabular">{completion}<span className="text-sm text-muted"> %</span></span>
             </div>
             <ProgressBar value={completion} className="mt-2" />
-            <div className="mt-1.5 text-xs text-muted">{done.length} / {week.sessions.length} séances</div>
+            <div className="mt-1.5 text-xs text-muted">{done.length} / {activeSessions.length} séances</div>
           </div>
         </Card>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:hidden">
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Ma forme cette semaine</span>
+          <Segmented
+            className="min-w-0 flex-1 basis-60"
+            options={Object.entries(ADJUSTMENTS).map(([value, a]) => ({ value, label: a.label }))}
+            value={adjustments[week.number] || 'normal'}
+            onChange={(v) => setAdjustment(week.number, v)}
+          />
+        </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="space-y-3">
@@ -255,6 +269,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
                 session={s}
                 isToday={s.date === today}
                 isPast={s.date < today}
+                beforeStart={beforeStart(s)}
                 completion={completions[s.id]}
                 activity={activitiesById[completions[s.id]?.activityId]}
                 onToggle={() => toggleCompletion(s.id)}
@@ -287,7 +302,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
               {week.isRecovery && <p className="mt-2 text-sm text-muted">Semaine allégée pour assimiler la charge des semaines précédentes.</p>}
             </Card>
 
-            <Card className="p-5">
+            <Card className="p-5 max-lg:hidden">
               <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Ajustement de la charge</div>
               <p className="mt-1 text-sm text-muted">Comment vous sentez-vous cette semaine ?</p>
               <Segmented
@@ -321,7 +336,7 @@ export default function Dashboard({ profile, plan, viewWeek, setViewWeek, todayW
   );
 }
 
-function SessionCard({ session, isToday, isPast, completion, activity, onToggle, vma, weekStart, onMove, onFeedback, onShare }) {
+function SessionCard({ session, isToday, isPast, beforeStart, completion, activity, onToggle, vma, weekStart, onMove, onFeedback, onShare }) {
   const [open, setOpen] = useState(isToday);
   const [moving, setMoving] = useState(false);
   const [player, setPlayer] = useState(null); // index de l'exercice de départ de la séance guidée
@@ -331,7 +346,7 @@ function SessionCard({ session, isToday, isPast, completion, activity, onToggle,
   const d = toDate(session.date);
 
   return (
-    <Card className={cx('relative overflow-hidden transition', isToday && 'ring-2 ring-accent/60', isDone && 'bg-sunken/40')}>
+    <Card className={cx('relative overflow-hidden transition', isToday && 'ring-2 ring-accent/60', isDone && 'bg-sunken/40', beforeStart && 'opacity-60')}>
       <span className="absolute inset-y-0 left-0 w-1" style={{ background: info.color }} />
       <div className="flex gap-4 p-4 pl-5 sm:p-5 sm:pl-6">
         <div className="w-11 shrink-0 text-center">
@@ -344,6 +359,7 @@ function SessionCard({ session, isToday, isPast, completion, activity, onToggle,
           <div className="flex flex-wrap items-center gap-2">
             <TypeChip type={session.type} info={info} />
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{session.zone}</span>
+            {beforeStart && <span className="rounded bg-sunken px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted" title="Cette séance tombait avant la création de votre programme : elle ne compte pas dans le suivi.">Avant le début du programme</span>}
           </div>
           <h3 className={cx('mt-1.5 text-base font-extrabold leading-snug', isDone && 'line-through decoration-2 decoration-muted/50')}>{session.title}</h3>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-muted tabular">
@@ -363,15 +379,15 @@ function SessionCard({ session, isToday, isPast, completion, activity, onToggle,
 
           {isDone && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-sunken/70 p-2.5">
-              <div className="flex items-center gap-1.5">
+              <div className="flex w-full items-center gap-1.5 sm:w-auto">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Effort</span>
-                <div className="flex gap-0.5" role="group" aria-label="Effort ressenti de 1 à 10">
+                <div className="grid flex-1 grid-cols-10 gap-0.5 sm:flex sm:flex-none" role="group" aria-label="Effort ressenti de 1 à 10">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
                     <button
                       key={n}
                       onClick={() => onFeedback({ rpe: completion?.rpe === n ? null : n })}
                       aria-pressed={completion?.rpe === n}
-                      className={cx('h-6 w-6 rounded-md text-[11px] font-bold tabular transition', completion?.rpe >= n ? 'text-white' : 'bg-surface text-muted hover:text-ink')}
+                      className={cx('h-7 min-w-0 rounded-md text-[11px] font-bold tabular transition sm:h-6 sm:w-6', completion?.rpe >= n ? 'text-white' : 'bg-surface text-muted hover:text-ink')}
                       style={completion?.rpe >= n ? { background: n >= 8 ? 'var(--type-vma)' : n >= 5 ? 'var(--type-cotes)' : 'var(--type-ef)' } : undefined}
                     >
                       {n}
@@ -410,7 +426,7 @@ function SessionCard({ session, isToday, isPast, completion, activity, onToggle,
               {session.exercises.map((e, i) => (
                 <li key={e.id}>
                   <button onClick={() => setPlayer(i)} className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-3 rounded-xl p-1.5 text-left transition hover:bg-sunken/60" title="Démarrer la séance guidée à cet exercice">
-                    <ExerciseFigure id={e.id} size={104} />
+                    <ExerciseFigure id={e.id} size={104} className="max-sm:!h-[60px] max-sm:!w-[72px]" />
                     <span className="min-w-0">
                       <span className="block text-sm font-extrabold">{EXERCISES[e.id].name} <span className="ml-1 font-bold tabular" style={{ color: 'var(--type-renfo)' }}>{e.dose}</span></span>
                       <span className="block text-xs leading-relaxed text-muted">{EXERCISES[e.id].cue}</span>
@@ -478,6 +494,20 @@ function SessionCard({ session, isToday, isPast, completion, activity, onToggle,
         ) : null}
       </div>
     </Card>
+  );
+}
+
+/** Repères sous le graphique des semaines : S1, la semaine en cours placée sous sa barre, la dernière. */
+function WeekAxis({ count, todayWeek }) {
+  const pos = ((todayWeek - 0.5) / count) * 100;
+  const align = pos < 28 ? 'left' : pos > 72 ? 'right' : 'center';
+  const style = align === 'left' ? { left: 0 } : align === 'right' ? { right: 0 } : { left: `${pos}%`, transform: 'translateX(-50%)' };
+  return (
+    <div className="relative mt-3 h-4 text-[10px] font-bold text-muted tabular">
+      {align !== 'left' && <span className="absolute left-0">S1</span>}
+      <span className="absolute whitespace-nowrap text-ink" style={style}>{align === 'left' ? '▲ ' : ''}Aujourd'hui : S{todayWeek}{align === 'right' ? ' ▲' : ''}</span>
+      {align !== 'right' && <span className="absolute right-0">S{count}</span>}
+    </div>
   );
 }
 
@@ -575,20 +605,25 @@ function Ring({ score, size = 96 }) {
 
 function AdherenceCard({ plan, completions, activities, viewWeek, todayWeek, onSelectWeek, since }) {
   const { global, weeks } = useMemo(() => planAdherence(plan, completions, activities, since), [plan, completions, activities, since]);
+  // Avant quelques séances, le score n'a pas de sens (100 après une seule séance cochée)
+  const MIN_SESSIONS = 4;
+  const early = !!global && global.past < MIN_SESSIONS;
   const parts = [
     { key: 'regularity', label: 'Régularité', hint: global ? `${global.done} / ${global.past} séances réalisées` : '', weight: '50 %' },
     { key: 'conformity', label: 'Conformité', hint: global?.conformity != null ? 'Écart moyen séance ↔ sortie' : 'Aucune sortie rattachée', weight: '30 %' },
     { key: 'volume', label: 'Volume', hint: global ? `${Math.round(global.actualKm)} km courus / ${Math.round(global.plannedKm)} km prévus` : '', weight: '20 %' },
   ];
-  const shown = weeks.filter((w) => w.number <= todayWeek);
+  // Tant que le score global est en construction, les scores par semaine ne sont pas affichés non plus
+  const shown = weeks.filter((w) => w.number <= todayWeek).map((w) => (early ? { ...w, score: null } : w));
 
   return (
     <Card className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
       <div className="flex items-center gap-4">
-        <Ring score={global?.score ?? null} />
+        <Ring score={early ? null : global?.score ?? null} />
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Suivi du plan</div>
-          <div className="font-display text-xl font-extrabold leading-tight">{scoreLabel(global?.score ?? null)}</div>
+          <div className="font-display text-xl font-extrabold leading-tight">{early ? 'Score en construction' : scoreLabel(global?.score ?? null)}</div>
+          {early && <div className="mt-0.5 text-xs text-muted">Encore {MIN_SESSIONS - global.past} séance{MIN_SESSIONS - global.past > 1 ? 's' : ''} avant un premier score fiable.</div>}
           {global?.extra > 0 && <div className="mt-0.5 text-xs text-muted">{global.extra} sortie{global.extra > 1 ? 's' : ''} hors programme</div>}
           {!global && <div className="mt-0.5 text-xs text-muted">Le score apparaît après vos premières séances.</div>}
         </div>
@@ -641,20 +676,24 @@ function AdherenceCard({ plan, completions, activities, viewWeek, todayWeek, onS
 
 function LoadChart({ plan, completions, activities, activitiesById, todayWeek }) {
   const [metric, setMetric] = useState('km');
+  const today = toISODate(new Date());
   const rows = useMemo(() => plan.map((w) => {
     const end = toISODate(addDays(w.startDate, 6));
     const acts = activities.filter((a) => a.date >= w.startDate && a.date <= end);
     const manual = w.sessions.filter((s) => completions[s.id]?.done && !activitiesById[completions[s.id]?.activityId]);
+    const pick = (s) => (metric === 'km' ? s.km : s.dplus);
     return {
       number: w.number,
       phase: w.phase,
+      // Prévu jusqu'à aujourd'hui (la semaine en cours n'est pas encore due en entier)
+      due: w.number < todayWeek ? (metric === 'km' ? w.targetKm : w.targetDPlus) : Math.round(w.sessions.filter((s) => s.date <= today && s.type !== 'COURSE').reduce((t, s) => t + pick(s), 0)),
       planned: metric === 'km' ? w.targetKm : w.targetDPlus,
       actual: Math.round(acts.reduce((t, a) => t + (metric === 'km' ? a.distanceKm : a.dplus), 0) + manual.reduce((t, s) => t + (metric === 'km' ? s.km : s.dplus), 0)),
     };
-  }), [plan, completions, activities, activitiesById, metric]);
+  }), [plan, completions, activities, activitiesById, metric, todayWeek, today]);
   const max = Math.max(...rows.map((r) => Math.max(r.planned, r.actual)), 1);
   const past = rows.filter((r) => r.number <= todayWeek);
-  const sumP = past.reduce((t, r) => t + r.planned, 0);
+  const sumP = past.reduce((t, r) => t + r.due, 0);
   const sumA = past.reduce((t, r) => t + r.actual, 0);
   const unit = metric === 'km' ? 'km' : 'm';
 
@@ -664,7 +703,7 @@ function LoadChart({ plan, completions, activities, activitiesById, todayWeek })
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Courbe de charge</div>
           <div className="font-display text-xl font-extrabold">Réalisé / prévu</div>
-          <div className="text-xs text-muted tabular">Depuis le début : {sumA} {unit} réalisés pour {sumP} {unit} prévus</div>
+          <div className="text-xs text-muted tabular">Jusqu’à aujourd’hui : {sumA} {unit} réalisés pour {sumP} {unit} prévus</div>
         </div>
         <Segmented className="w-40" options={[{ value: 'km', label: 'Volume' }, { value: 'dplus', label: 'D+' }]} value={metric} onChange={setMetric} />
       </div>
@@ -680,7 +719,7 @@ function LoadChart({ plan, completions, activities, activitiesById, todayWeek })
         {rows.map((r) => <span key={r.number} className={cx('flex-1', r.number === todayWeek && 'text-ink')}>{rows.length > 16 && r.number % 2 === 0 ? '' : `S${r.number}`}</span>)}
       </div>
       <div className="mt-3 flex gap-4 text-[11px] font-bold text-muted">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-muted" />Réalisé</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: `linear-gradient(90deg, ${Object.values(PHASES).map((ph) => ph.color).join(', ')})` }} />Réalisé (couleur de la phase)</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-muted" />Prévu</span>
       </div>
     </Card>

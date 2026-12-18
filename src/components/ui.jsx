@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export function cx(...parts) {
@@ -88,15 +88,54 @@ export function Field({ label, hint, children, htmlFor }) {
 export const inputClass =
   'w-full h-11 rounded-xl border border-line bg-sunken/60 px-3.5 text-sm font-semibold text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition';
 
-export function RangeField({ label, value, unit, min, max, step, onChange, hint }) {
+/**
+ * Curseur avec valeur modifiable au clavier : un appui sur le chiffre ouvre un champ de saisie
+ * (plus précis que le curseur pour un dénivelé ou une distance à la décimale près).
+ */
+export function RangeField({ label, value, unit, min, max, step, onChange, hint, inputStep }) {
+  const [draft, setDraft] = useState(null);
+  const precision = inputStep ?? step;
+  const commit = () => {
+    if (draft == null) return;
+    const n = Number(String(draft).replace(',', '.').replace(/\s/g, ''));
+    if (draft !== '' && Number.isFinite(n)) {
+      const clamped = Math.min(max, Math.max(min, n));
+      const rounded = Math.round(clamped / precision) * precision;
+      onChange(Number(rounded.toFixed(4)));
+    }
+    setDraft(null);
+  };
   return (
     <div className="rounded-xl border border-line bg-sunken/40 p-4">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <span className="text-xs font-bold uppercase tracking-wider text-muted">{label}</span>
-        <span className="font-display text-xl font-extrabold tabular">
-          {String(value).replace('.', ',')}
-          {unit && <span className="ml-1 text-xs font-bold text-muted">{unit}</span>}
-        </span>
+        {draft != null ? (
+          <span className="flex items-baseline">
+            <input
+              autoFocus
+              inputMode="decimal"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setDraft(null); }}
+              onFocus={(e) => e.currentTarget.select()}
+              className="font-display h-9 w-24 rounded-lg border border-accent bg-surface px-2 text-right text-xl font-extrabold tabular focus:outline-none focus:ring-2 focus:ring-accent/20"
+              aria-label={`${label} (${unit || 'valeur'})`}
+            />
+            {unit && <span className="ml-1 text-xs font-bold text-muted">{unit}</span>}
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setDraft(String(value).replace('.', ','))}
+            className="font-display -mr-1 rounded-lg px-1 text-xl font-extrabold tabular underline decoration-muted/40 decoration-dotted underline-offset-4 transition hover:bg-sunken"
+            aria-label={`${label} : ${String(value).replace('.', ',')} ${unit || ''}. Toucher pour saisir une valeur`}
+            title="Toucher pour saisir une valeur précise"
+          >
+            {String(value).replace('.', ',')}
+            {unit && <span className="ml-1 text-xs font-bold text-muted no-underline">{unit}</span>}
+          </button>
+        )}
       </div>
       <input
         type="range"

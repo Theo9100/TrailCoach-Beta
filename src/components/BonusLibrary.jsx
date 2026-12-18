@@ -67,9 +67,16 @@ function BonusCard({ b, advice, level, doneCount, onPlay, onDone }) {
           </p>
         )}
         <div className="mt-auto flex items-center gap-2 pt-4">
-          <Button size="sm" className="flex-1" style={{ background: cat.color, color: 'rgb(var(--bg))', boxShadow: 'none' }} onClick={onPlay}>
-            <Play className="h-4 w-4" /> Lancer
-          </Button>
+          {/* Séance peu indiquée aujourd'hui : bouton discret pour ne pas pousser à la lancer */}
+          {dim || advice.today?.ok === false ? (
+            <Button size="sm" variant="ghost" className="flex-1" style={{ color: cat.strong || cat.color }} onClick={onPlay}>
+              <Play className="h-4 w-4" /> Lancer quand même
+            </Button>
+          ) : (
+            <Button size="sm" className="flex-1" style={{ background: cat.strong || cat.color, color: 'rgb(var(--bg))', boxShadow: 'none' }} onClick={onPlay}>
+              <Play className="h-4 w-4" /> Lancer
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={onDone} title="Je l’ai faite sans la séance guidée"><Check className="h-4 w-4" /> Déjà faite</Button>
         </div>
       </div>
@@ -80,6 +87,8 @@ function BonusCard({ b, advice, level, doneCount, onPlay, onDone }) {
 export default function BonusLibrary({ profile, plan, week, todayWeek, setViewWeek, adjustment, bonusLog, onDone, onRemove }) {
   const [filter, setFilter] = useState('reco');
   const [playing, setPlaying] = useState(null);
+  const [showAllOk, setShowAllOk] = useState(false);
+  const [chipsEnd, setChipsEnd] = useState(false);
   const allSessions = useMemo(() => plan.flatMap((w) => w.sessions), [plan]);
   const ctx = useMemo(() => bonusContext({ week, profile, adjustment, log: bonusLog, allSessions }), [week, profile, adjustment, bonusLog, allSessions]);
   const ranked = useMemo(() => rankBonus(ctx), [ctx]);
@@ -142,7 +151,14 @@ export default function BonusLibrary({ profile, plan, week, todayWeek, setViewWe
         )}
       </Card>
 
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrer les séances">
+      {/* Filtres défilants : un fondu à droite indique qu'il y en a d'autres */}
+      <div
+        className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+        style={chipsEnd ? undefined : { maskImage: 'linear-gradient(to right, #000 80%, transparent)', WebkitMaskImage: 'linear-gradient(to right, #000 80%, transparent)' }}
+        onScroll={(e) => { const el = e.currentTarget; setChipsEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 8); }}
+        role="group"
+        aria-label="Filtrer les séances"
+      >
         {filters.map(([k, label]) => (
           <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={cx('shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition', filter === k ? 'bg-ink text-bg' : 'bg-sunken text-muted hover:text-ink')}>
             {label}
@@ -161,10 +177,16 @@ export default function BonusLibrary({ profile, plan, week, todayWeek, setViewWe
           <section key={heading || 'all'} className="space-y-3">
             {heading && <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{heading} · {list.length}</h3>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map(({ b, advice }) => (
+              {/* « Possibles aussi » replié : la page restait interminable sur téléphone */}
+              {(heading === 'Possibles aussi' && !showAllOk ? list.slice(0, 2) : list).map(({ b, advice }) => (
                 <BonusCard key={b.id} b={b} advice={advice} level={level} doneCount={doneCount(b.id)} onPlay={() => setPlaying(b)} onDone={() => onDone(b.id, bonusMinutes(b, level))} />
               ))}
             </div>
+            {heading === 'Possibles aussi' && list.length > 2 && (
+              <Button variant="ghost" size="sm" className="w-full" onClick={() => setShowAllOk(!showAllOk)}>
+                {showAllOk ? 'Replier' : `Voir les ${list.length - 2} autres séances possibles`}
+              </Button>
+            )}
           </section>
         ))
       )}
