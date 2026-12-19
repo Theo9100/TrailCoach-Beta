@@ -6,7 +6,9 @@
  * premier plan, elle récupère les blocs modifiés depuis un autre appareil. En cas de modification
  * des deux côtés, la plus récente l'emporte, bloc par bloc.
  *
- * Connexion par e-mail et mot de passe ; l'e-mail ne sert qu'à confirmer l'adresse et à réinitialiser le mot de passe.
+ * Connexion par e-mail et mot de passe (l'e-mail ne sert qu'à confirmer l'adresse et à réinitialiser le mot de passe),
+ * ou avec Google quand ce fournisseur est activé dans Supabase. Un compte Google et un compte e-mail de même adresse
+ * sont reliés automatiquement par Supabase : on retrouve les mêmes données.
  *
  * Sans les variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, rien de tout cela ne s'active.
  */
@@ -21,7 +23,7 @@ export const cloudConfigured = !!(URL && KEY);
 
 /* ------------------------------ état observable ------------------------------ */
 
-let state = { status: cloudConfigured ? 'loading' : 'off', user: null, lastSync: null, error: null, pending: 0, conflict: null, recovery: false };
+let state = { status: cloudConfigured ? 'loading' : 'off', user: null, lastSync: null, error: null, pending: 0, conflict: null, recovery: false, providers: {}, redirectError: null };
 const subscribers = new Set();
 function update(patch) {
   state = { ...state, ...patch };
@@ -54,6 +56,7 @@ function frenchError(e) {
   if (/expired|invalid.*(otp|token)|token.*(invalid|expired)/i.test(msg)) return 'Lien expiré : demandez-en un nouveau.';
   if (/invalid.*email|email.*invalid/i.test(msg)) return 'Adresse e-mail invalide.';
   if (/fetch|network|load failed|failed to/i.test(msg)) return 'Pas de connexion au serveur. Vos données restent enregistrées sur cet appareil.';
+  if (/provider is not enabled|unsupported provider/i.test(msg)) return 'La connexion avec Google n’est pas encore activée.';
   if (/JWT|not authenticated|401|403/i.test(msg)) return 'Session expirée : reconnectez-vous.';
   return msg || 'Erreur inconnue.';
 }
@@ -72,6 +75,47 @@ export async function signUp(email, password) {
     throw new Error('Un compte existe déjà avec cette adresse : connectez-vous, ou utilisez « Mot de passe oublié ».');
   }
   return { confirmed: !!data.session };
+}
+
+/** Part vers Google puis revient sur l'app, connecté (la session est lue dans l'adresse au retour). */
+export async function signInWithGoogle() {
+  const sb = await client();
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: origin(), queryParams: { prompt: 'select_account' } },
+  });
+  if (error) throw new Error(frenchError(error));
+}
+
+export function dismissRedirectError() { update({ redirectError: null }); }
+
+/** Erreur renvoyée dans l'adresse au retour de Google ou d'un lien reçu par e-mail. */
+function readRedirectError() {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const code = q.get('error') || h.get('error');
+    if (!code) return null;
+    const desc = q.get('error_description') || h.get('error_description') || '';
+    return { code, desc, errorCode: q.get('error_code') || h.get('error_code') || '' };
+  } catch { return null; }
+}
+
+function redirectMessage({ code, desc, errorCode }) {
+  if (code === 'access_denied' && !/expired|invalid/i.test(`${errorCode} ${desc}`)) return null; // connexion annulée par l'utilisateur
+  if (/expired/i.test(`${errorCode} ${desc}`)) return 'Ce lien a expiré. Demandez-en un nouveau depuis Réglages › Compte.';
+  if (/provider is not enabled|unsupported provider/i.test(desc)) return 'La connexion avec Google n’est pas encore activée.';
+  return `La connexion n’a pas abouti${desc ? ` (${desc.replace(/\+/g, ' ')})` : ''}. Réessayez, ou connectez-vous avec votre e-mail.`;
+}
+
+/** Fournisseurs de connexion activés dans Supabase (réglage public). */
+async function loadProviders() {
+  try {
+    const res = await fetch(`${URL}/auth/v1/settings`, { headers: { apikey: KEY } });
+    if (!res.ok) return;
+    const json = await res.json();
+    update({ providers: { google: !!json?.external?.google } });
+  } catch { /* hors connexion : le bouton Google reste masqué */ }
 }
 
 export async function signIn(email, password) {
@@ -259,11 +303,21 @@ export async function startCloud() {
   if (!cloudConfigured || started) return;
   started = true;
   setLocalChangeHandler(schedulePush);
+  const redirected = readRedirectError();
+  loadProviders();
   let sb;
   try { sb = await client(); } catch (e) { update({ status: 'error', error: frenchError(e) }); return; }
+  if (redirected) {
+    // Retour de Google (ou d'un lien e-mail) avec une erreur : on l'affiche et on nettoie l'adresse
+    window.history.replaceState(null, '', window.location.pathname);
+    const message = redirectMessage(redirected);
+    if (message) update({ redirectError: message });
+  }
 
   const onSession = async (session) => {
-    const user = session?.user ? { id: session.user.id, email: session.user.email } : null;
+    const user = session?.user
+      ? { id: session.user.id, email: session.user.email, providers: session.user.app_metadata?.providers || [session.user.app_metadata?.provider].filter(Boolean) }
+      : null;
     if (!user) {
       if (state.user || state.status === 'loading') update({ status: 'signedOut', user: null, pending: pendingCount() });
       return;
@@ -281,6 +335,7 @@ export async function startCloud() {
   sb.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') update({ recovery: true }); // arrivé par le lien « mot de passe oublié »
     if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return;
+    if (window.location.href.endsWith('#')) window.history.replaceState(null, '', window.location.pathname + window.location.search); // reste du jeton lu au retour de Google
     setTimeout(() => onSession(session), 0); // hors du rappel, comme le recommande Supabase
   });
 

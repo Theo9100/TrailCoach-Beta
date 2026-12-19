@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Confidentialité · TrailCoach</title>
+<link rel="icon" href="/icons/icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#F3EFE6; --surface:#FBF9F4; --ink:#1B1F1A; --muted:#5F665C; --line:#E2DDD1; --accent:#E2552B; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141714; --surface:#1C201C; --ink:#EEF0EA; --muted:#A3AA9F; --line:#2D332D; --accent:#F26B3F; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 Archivo, system-ui, -apple-system, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:32px 16px 64px; }
+  a { color:var(--accent); font-weight:700; }
+  .back { display:inline-block; margin-bottom:24px; text-decoration:none; font-size:14px; }
+  .brand { font-weight:900; letter-spacing:.02em; } .brand span { color:var(--accent); }
+  h1 { font-size:clamp(28px,6vw,40px); line-height:1.1; margin:8px 0 4px; font-weight:900; }
+  .date { color:var(--muted); font-size:14px; margin:0 0 24px; }
+  section { background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:20px; margin-top:14px; }
+  h2 { font-size:17px; margin:0 0 6px; }
+  p, li { color:var(--muted); margin:6px 0; } ul { padding-left:20px; margin:6px 0; }
+  strong { color:var(--ink); }
+  footer { margin-top:28px; font-size:14px; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/">← Retour à l'app</a>
+<div class="brand">TRAIL<span>COACH</span></div>
+<h1>Règles de confidentialité</h1>
+<p class="date">Mise à jour : décembre 2026</p>
+
+<section>
+<h2>En bref</h2>
+<p>TrailCoach calcule votre programme <strong>sur votre appareil</strong>, sans intelligence artificielle et sans publicité. Vos données ne sont ni vendues ni partagées. Le compte en ligne est facultatif : il sert uniquement à sauvegarder votre suivi et à le retrouver sur vos autres appareils.</p>
+</section>
+
+<section>
+<h2>Données enregistrées</h2>
+<ul>
+<li><strong>Sur votre appareil</strong> : profil (prénom ou pseudo, âge, niveau, VMA, fréquence cardiaque, objectif), séances validées, sorties importées (fichiers GPX ou montre), réglages.</li>
+<li><strong>Avec un compte</strong> : ces mêmes données sont copiées en ligne, avec votre adresse e-mail.</li>
+<li><strong>Connexion avec Google</strong> : seuls votre adresse e-mail et votre nom sont transmis par Google. TrailCoach n'a accès ni à votre mot de passe Google, ni à vos autres données Google.</li>
+<li><strong>Clé Intervals.icu</strong> : elle reste uniquement sur votre appareil et n'est jamais envoyée sur nos serveurs. Elle sert à échanger directement avec Intervals.icu (séances envoyées vers la montre, sorties récupérées).</li>
+</ul>
+</section>
+
+<section>
+<h2>Hébergement</h2>
+<p>L'app est hébergée par <strong>Vercel</strong>. Les comptes et les sauvegardes sont stockés par <strong>Supabase</strong>. Chaque compte n'a accès qu'à ses propres données. Aucun outil de mesure d'audience ni de publicité n'est utilisé.</p>
+</section>
+
+<section>
+<h2>Vos droits</h2>
+<p>Vous pouvez à tout moment :</p>
+<ul>
+<li><strong>récupérer vos données</strong> : Réglages › Sauvegarde › Exporter ;</li>
+<li><strong>supprimer votre compte et toutes vos données en ligne</strong> : Réglages › Compte › Supprimer mon compte ;</li>
+<li><strong>effacer les données de l'appareil</strong> : Réglages › Réinitialiser l'app.</li>
+</ul>
+<p>La suppression du compte est immédiate et définitive.</p>
+</section>
+
+<section>
+<h2>Santé</h2>
+<p>Les informations de forme (VMA, fréquence cardiaque, sensations) servent uniquement à adapter vos séances. TrailCoach propose un programme indicatif et ne remplace pas un avis médical.</p>
+</section>
+<footer><a href="/confidentialite.html">Confidentialité</a> · <a href="/conditions.html">Conditions d'utilisation</a></footer>
+</main>
+</body>
+</html>

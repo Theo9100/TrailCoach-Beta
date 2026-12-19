@@ -133,6 +133,9 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
       </Section>
 
       <p className="pt-3 text-center text-xs text-muted">TrailCoach · calculé sur votre appareil, sans IA.</p>
+      <p className="text-center text-xs font-semibold text-muted">
+        <a href="/confidentialite.html" className="hover:text-ink">Confidentialité</a> · <a href="/conditions.html" className="hover:text-ink">Conditions d’utilisation</a>
+      </p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Cloud, CloudOff, Eye, EyeOff, KeyRound, Loader2, LogIn, LogOut, MailCheck, RefreshCw, ShieldCheck, Smartphone, Trash2, UserPlus } from 'lucide-react';
 import { Button, Card, Field, Overlay, cx, inputClass, SheetCloseButton } from './ui';
-import { cloudConfigured, deleteAccount, dismissRecovery, getCloudState, resendConfirmation, resolveConflict, sendPasswordReset, signIn, signOut, signUp, subscribeCloud, syncNow, updatePassword } from '../lib/cloud';
+import { cloudConfigured, deleteAccount, dismissRecovery, dismissRedirectError, getCloudState, resendConfirmation, resolveConflict, sendPasswordReset, signIn, signInWithGoogle, signOut, signUp, subscribeCloud, syncNow, updatePassword } from '../lib/cloud';
 import { formatShortDate } from '../lib/format';
 
 export function useCloud() {
@@ -41,6 +41,48 @@ function PasswordInput({ value, onChange, autoComplete, placeholder = '8 caract�
       <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted hover:text-ink" aria-label={show ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
+    </div>
+  );
+}
+
+/** Logo « G » de Google (couleurs officielles). */
+function GoogleLogo({ className = 'h-[18px] w-[18px]' }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
+
+/** Bouton « Continuer avec Google », affiché seulement si Google est activé dans Supabase. */
+function GoogleButton() {
+  const c = useCloud();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (!c.providers?.google) return null;
+  const go = async () => {
+    setBusy(true); setError(null);
+    try { await signInWithGoogle(); } catch (e) { setError(e.message); setBusy(false); }
+    // En cas de succès, la page part vers Google : on laisse le bouton en attente
+  };
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={go}
+        disabled={busy}
+        className="press flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-white px-4 text-sm font-bold text-[#1f1f1f] shadow-sm transition hover:bg-[#f7f8f8] disabled:opacity-70"
+      >
+        {busy ? <Loader2 className="h-[18px] w-[18px] animate-spin text-[#5f6368]" /> : <GoogleLogo />}
+        Continuer avec Google
+      </button>
+      {error && <p className="mt-2 text-sm font-semibold" style={{ color: 'var(--type-vma)' }}>{error}</p>}
+      <div className="mt-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+        <span className="h-px flex-1 bg-line" /> ou avec votre e-mail <span className="h-px flex-1 bg-line" />
+      </div>
     </div>
   );
 }
@@ -112,6 +154,7 @@ function SignInForm() {
 
   return (
     <form className="mt-5 space-y-3" onSubmit={submit}>
+      {mode !== 'forgot' && <GoogleButton />}
       {mode !== 'forgot' && (
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-sunken p-1" role="tablist" aria-label="Connexion ou création de compte">
           {[['login', 'Se connecter'], ['signup', 'Créer un compte']].map(([m, label]) => (
@@ -195,6 +238,9 @@ export default function AccountCard({ bare = false }) {
   }
 
   const off = c.status === 'offline' || c.status === 'error';
+  const providers = c.user.providers || [];
+  const google = providers.includes('google');
+  const hasPassword = providers.includes('email') || !providers.length;
   const statusText = c.status === 'syncing'
     ? 'Synchronisation…'
     : c.status === 'conflict'
@@ -207,7 +253,10 @@ export default function AccountCard({ bare = false }) {
     shell(<>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-sunken/40 p-4">
         <div className="min-w-0">
-          <div className="truncate text-sm font-bold">{c.user.email}</div>
+          <div className="flex min-w-0 items-center gap-2">
+            {google && <GoogleLogo className="h-4 w-4 shrink-0" />}
+            <span className="truncate text-sm font-bold">{c.user.email}</span>
+          </div>
           <div className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold" style={{ color: off ? 'var(--type-cotes)' : c.status === 'syncing' ? 'rgb(var(--muted))' : 'var(--type-ef)' }}>
             {c.status === 'syncing' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : off ? <CloudOff className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
             <span>{statusText}</span>
@@ -216,11 +265,11 @@ export default function AccountCard({ bare = false }) {
         </div>
         <Button variant="ghost" size="sm" onClick={() => syncNow(true)} disabled={c.status === 'syncing' || c.status === 'conflict'}><RefreshCw className="h-4 w-4" /> Synchroniser</Button>
       </div>
-      <p className="mt-3 text-sm text-muted">Sauvegarde automatique. Sur un autre appareil, connectez-vous avec la même adresse.</p>
+      <p className="mt-3 text-sm text-muted">Sauvegarde automatique. Sur un autre appareil, connectez-vous {google ? 'avec Google ou ' : ''}avec la même adresse.</p>
       {changing && <NewPasswordForm className="mt-4" onDone={() => setChanging(false)} onCancel={() => setChanging(false)} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="ghost" size="sm" onClick={() => run(signOut)} disabled={busy}><LogOut className="h-4 w-4" /> Se déconnecter</Button>
-        {!changing && <Button variant="ghost" size="sm" onClick={() => setChanging(true)} disabled={busy}><KeyRound className="h-4 w-4" /> Changer le mot de passe</Button>}
+        {!changing && <Button variant="ghost" size="sm" onClick={() => setChanging(true)} disabled={busy}><KeyRound className="h-4 w-4" /> {hasPassword ? 'Changer le mot de passe' : 'Ajouter un mot de passe'}</Button>}
         <Button
           variant="danger"
           size="sm"
@@ -327,6 +376,21 @@ export function RecoveryDialog() {
         <h2 className="font-display text-2xl font-extrabold leading-tight">Choisissez un nouveau mot de passe</h2>
         <p className="mt-1 text-sm text-muted">Pour le compte {c.user?.email}. Il servira ensuite pour vous connecter sur tous vos appareils, y compris l’app installée sur votre téléphone.</p>
         <NewPasswordForm className="mt-4" onDone={dismissRecovery} onCancel={dismissRecovery} />
+      </div>
+    </Overlay>
+  );
+}
+
+/** Retour de Google ou d'un lien e-mail avec une erreur (lien expiré, connexion refusée…). */
+export function RedirectErrorDialog() {
+  const c = useCloud();
+  if (!c.redirectError) return null;
+  return (
+    <Overlay label="Connexion interrompue" onClose={dismissRedirectError}>
+      <div className="w-full max-w-md rounded-t-3xl border border-line bg-surface p-5 shadow-2xl sm:rounded-3xl sm:p-6">
+        <h2 className="font-display text-2xl font-extrabold leading-tight">Connexion interrompue</h2>
+        <p className="mt-2 text-sm text-muted">{c.redirectError}</p>
+        <SheetCloseButton onClose={dismissRedirectError} className="mt-5 inline-flex h-11 items-center rounded-xl bg-accent px-6 text-sm font-bold text-white">OK</SheetCloseButton>
       </div>
     </Overlay>
   );
