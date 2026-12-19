@@ -23,11 +23,13 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === location.origin && url.pathname.startsWith('/api/')) return; // jamais de cache pour l'API
 
   // Pages : réseau d'abord (nouvelle version dès qu'elle existe), cache en secours hors connexion.
+  // Seule la page d'accueil sert de coquille hors connexion (les pages Confidentialité et Conditions ne l'écrasent pas).
   if (req.mode === 'navigate') {
+    const shell = url.pathname === '/' || url.pathname === '/index.html';
     e.respondWith(
       fetch(req)
-        .then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); return res; })
-        .catch(() => caches.match('/')),
+        .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(shell ? '/' : req, copy)); } return res; })
+        .catch(() => caches.match(shell ? '/' : req).then((r) => r || caches.match('/'))),
     );
     return;
   }
