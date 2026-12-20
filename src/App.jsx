@@ -9,7 +9,7 @@ import GeneratingScreen from './components/GeneratingScreen';
 import { Logo, cx } from './components/ui';
 import { currentWeekNumber, generatePlan } from './lib/plan';
 import { compareToSession } from './lib/gpx';
-import { fetchActivities, fingerprint, pushSessions } from './lib/intervals';
+import { fetchActivities, fingerprint, icuAuth, pushSessions, readOAuthReturn } from './lib/intervals';
 import { toISODate } from './lib/format';
 import { computeLoadMods, fatigueSignal } from './lib/adapt';
 import { archiveEntry } from './lib/recap';
@@ -69,6 +69,7 @@ export default function App() {
   const [bonusLog, setBonusLog] = usePersistentState('bonusLog', []); // séances bonus faites : [{ id, bonusId, date, minutes, at }]
   const [newGoal, setNewGoal] = useState(null);
   const [settingsSection, setSettingsSection] = useState(null); // bandeau des Réglages à ouvrir (« Connecter ma montre »)
+  const [icuNotice, setIcuNotice] = useState(null); // résultat du retour d'Intervals.icu : { kind: 'success' | 'error', message }
   const [dashView, setDashView] = useState(null); // vue du programme (Bonus, Jour J…) gardée entre les onglets
   const [loginOpen, setLoginOpen] = useState(false); // connexion depuis le questionnaire (nouvel appareil) // { initial, archive } pendant le questionnaire « nouvel objectif »
 
@@ -88,9 +89,22 @@ export default function App() {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [tab]);
   useEffect(() => { startCloud(); }, []);
 
+  // Retour de « Connecter avec Intervals.icu » : on garde le jeton sur cet appareil et on ouvre Réglages › Montre
+  useEffect(() => {
+    const r = readOAuthReturn();
+    if (!r) return;
+    if (r.token) {
+      setIntervals({ token: r.token, athleteId: r.athleteId, athleteName: r.athleteName, connectedAt: Date.now() });
+      setIcuNotice({ kind: 'success', message: 'Intervals.icu est connecté. Vos sorties vont arriver dans l’app.' });
+    } else {
+      setIcuNotice({ kind: 'error', message: r.error });
+    }
+    if (profile) { setSettingsSection('watch'); setTab('settings'); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ------------------------------ actions ------------------------------ */
 
-  const goTab = (t) => { setSettingsSection(null); setTab(t); };
+  const goTab = (t) => { setSettingsSection(null); setIcuNotice(null); setTab(t); };
   const openSettings = (section) => { setSettingsSection(section); setTab('settings'); };
 
   const startProgram = (p) => setGenerating({ profile: p, kind: 'create' });
@@ -104,7 +118,7 @@ export default function App() {
   };
 
   const sendWeek = async (week, onProgress) => {
-    const result = await pushSessions(intervals.apiKey, profile, week.sessions, onProgress);
+    const result = await pushSessions(icuAuth(intervals), profile, week.sessions, onProgress);
     setIntervalsSync((prev) => ({ ...prev, [week.number]: { at: Date.now(), fp: fingerprint(profile, week.sessions), count: result.sent } }));
     return result;
   };
@@ -194,7 +208,7 @@ export default function App() {
     setSyncState({ status: 'loading', message: 'Connexion à Intervals.icu…' });
     try {
       const skipIds = new Set([...icuIgnored.map(String), ...activities.filter((a) => a.icuId != null).map((a) => String(a.icuId))]);
-      const { activities: fetched, ignoredStrava } = await fetchActivities(intervals.apiKey, profile.planStart, toISODate(new Date()), {
+      const { activities: fetched, ignoredStrava } = await fetchActivities(icuAuth(intervals), profile.planStart, toISODate(new Date()), {
         skipIds,
         onProgress: (message) => setSyncState({ status: 'loading', message }),
       });
@@ -219,7 +233,7 @@ export default function App() {
   useEffect(() => {
     if (intervals && profile && !generating && (!activitySync || Date.now() - activitySync.at > 15 * 60e3)) syncActivities();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intervals?.apiKey, profile?.planStart]);
+  }, [intervals?.apiKey, intervals?.token, profile?.planStart]);
 
   const linkActivity = (activity, session, previousId) => {
     setCompletions((prev) => {
@@ -368,6 +382,8 @@ export default function App() {
             setIntervals={setIntervals}
             onSendPlan={sendWholePlan}
             openSection={settingsSection}
+            icuNotice={icuNotice}
+            onDismissIcuNotice={() => setIcuNotice(null)}
             stats={{ activities: activities.length, completed: Object.values(completions).filter((c) => c.done).length }}
           />
         )}

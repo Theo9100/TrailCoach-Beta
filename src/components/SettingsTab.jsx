@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Cloud, Database, Download, Laptop, Moon, Palette, Sun, Trash2, Upload, Watch } from 'lucide-react';
 import { Button, Card, Collapse, SectionTitle, cx } from './ui';
 import { clearAll, exportAll, importAll } from '../lib/storage';
@@ -35,10 +35,11 @@ function Section({ id, icon: Icon, title, summary, open, onToggle, tone, childre
   );
 }
 
-export default function SettingsTab({ theme, setTheme, stats, intervals, setIntervals, onSendPlan, openSection = null }) {
+export default function SettingsTab({ theme, setTheme, stats, intervals, setIntervals, onSendPlan, openSection = null, icuNotice = null, onDismissIcuNotice }) {
   const fileRef = useRef(null);
   const [message, setMessage] = useState(null);
   const [open, setOpen] = useState(openSection);
+  useEffect(() => { if (openSection) setOpen(openSection); }, [openSection]); // demande d'ouverture alors que les Réglages sont déjà affichés
   const cloud = useCloud();
 
   const download = () => {
@@ -83,7 +84,7 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
       </Section>
 
       <Section id="watch" icon={Watch} title="Montre" summary={intervals ? `Connectée${intervals.athleteName ? ` · ${intervals.athleteName}` : ''}` : 'Non connectée · Suunto, Garmin, Coros…'} open={open === 'watch'} onToggle={setOpen}>
-        <WatchCard bare intervals={intervals} setIntervals={setIntervals} onSendPlan={onSendPlan} />
+        <WatchCard bare intervals={intervals} setIntervals={setIntervals} onSendPlan={onSendPlan} notice={icuNotice} onDismissNotice={onDismissIcuNotice} />
       </Section>
 
       {/* L'apparence n'a pas besoin de se déplier : le choix tient sur la ligne */}

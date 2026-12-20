@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, KeyRound, Loader2, Lock, MousePointer2, Watch } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink, KeyRound, Loader2, Lock, MousePointer2, ShieldCheck, Watch } from 'lucide-react';
 import { Button, Field, cx, inputClass } from './ui';
 
 /**
@@ -67,6 +67,7 @@ export const BRANDS = {
 };
 
 const STEPS = ['Le principe', 'Le compte', 'La montre', 'La clé', 'La connexion'];
+const OAUTH_STEPS = ['Le principe', 'Le compte', 'La montre', 'La connexion'];
 
 /* ------------------------------ illustrations ------------------------------ */
 
@@ -223,6 +224,35 @@ function KeyArt() {
   );
 }
 
+/** Connexion par OAuth : Intervals.icu demande d'autoriser TrailCoach. */
+function AuthorizeArt() {
+  const right = (label) => (
+    <div className="flex items-center gap-2 text-[10.5px] font-bold">
+      <Check className="h-3 w-3 shrink-0" style={{ color: 'var(--type-ef)' }} strokeWidth={3} />{label}
+    </div>
+  );
+  return (
+    <div className="guide-anim">
+      <Browser url="intervals.icu/oauth/authorize">
+        <div className="space-y-2.5 p-3.5">
+          <div className="flex items-center gap-2">
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-white"><Watch className="h-3.5 w-3.5" /></span>
+            <div className="text-[11px] font-black leading-tight">TrailCoach souhaite accéder à votre compte</div>
+          </div>
+          <div className="space-y-1.5 rounded-lg bg-sunken/70 p-2.5">
+            {right('Lire vos activités')}
+            {right('Ajouter des séances au calendrier')}
+          </div>
+          <div className="flex justify-end gap-1.5">
+            <span className="rounded-md px-2.5 py-1 text-[10px] font-bold text-muted">Refuser</span>
+            <span className="guide-lock rounded-md bg-accent px-2.5 py-1 text-[10px] font-black text-white">Autoriser</span>
+          </div>
+        </div>
+      </Browser>
+    </div>
+  );
+}
+
 /** Étape 5 : la clé reste sur l'appareil. */
 function PasteArt() {
   return (
@@ -264,12 +294,16 @@ export function NumberedList({ items }) {
   );
 }
 
-export default function IntervalsGuide({ brand, setBrand, connected, apiKey, setApiKey, status, onConnect, onClose }) {
+export default function IntervalsGuide({ brand, setBrand, connected, apiKey, setApiKey, status, onConnect, onClose, oauth = false, onOAuth, oauthBusy = false }) {
   const [step, setStep] = useState(0);
+  const [useKey, setUseKey] = useState(false); // clé API plutôt que « Connecter avec Intervals.icu »
   const b = BRANDS[brand] || BRANDS.suunto;
-  const last = STEPS.length - 1;
+  const keyMode = !oauth || useKey;
+  const steps = keyMode ? STEPS : OAUTH_STEPS;
+  const last = steps.length - 1;
+  const current = Math.min(step, last);
 
-  const content = [
+  const all = [
     {
       art: <FlowArt />,
       title: 'Un relais entre l’app et votre montre',
@@ -348,36 +382,66 @@ export default function IntervalsGuide({ brand, setBrand, connected, apiKey, set
           <p className="mt-3 text-xs leading-relaxed text-muted">
             La clé est enregistrée uniquement dans ce navigateur, jamais sur un serveur TrailCoach. Ne la communiquez à personne. Pour la révoquer, générez-en une nouvelle dans Intervals.icu.
           </p>
+          {oauth && (
+            <button type="button" onClick={() => { setUseKey(false); setStep(OAUTH_STEPS.length - 1); }} className="mt-2 text-xs font-bold text-muted underline-offset-2 hover:text-ink hover:underline">
+              Revenir à la connexion sans clé
+            </button>
+          )}
         </>
       ),
     },
-  ][step];
+  ];
+
+  const oauthStep = {
+    art: <AuthorizeArt />,
+    title: connected ? 'Vous êtes connecté' : 'Autorisez TrailCoach',
+    body: connected ? (
+      <p>Tout est prêt. Envoyez une semaine depuis « Mon Programme » ou tout le programme depuis cette page, puis synchronisez votre montre.</p>
+    ) : (
+      <>
+        <p>Intervals.icu vous demande d’autoriser TrailCoach, puis vous ramène ici. Aucune clé à copier.</p>
+        <Button className="mt-3" onClick={onOAuth} disabled={oauthBusy}>
+          {oauthBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+          Connecter avec Intervals.icu
+        </Button>
+        <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          TrailCoach peut seulement lire vos sorties et ajouter vos séances au calendrier. L’accès reste sur cet appareil ; « Déconnecter » le retire aussi chez Intervals.icu.
+        </p>
+        <button type="button" onClick={() => { setUseKey(true); setStep(STEPS.length - 2); }} className="mt-2 text-xs font-bold text-muted underline-offset-2 hover:text-ink hover:underline">
+          Utiliser une clé API à la place
+        </button>
+      </>
+    ),
+  };
+
+  const content = keyMode ? all[current] : [...all.slice(0, 3), oauthStep][current];
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line">
       <div className="flex items-center gap-1 border-b border-line bg-sunken/40 px-3 py-2.5" role="tablist" aria-label="Étapes du guide">
-        {STEPS.map((s, i) => (
-          <button key={s} type="button" role="tab" aria-selected={i === step} onClick={() => setStep(i)} className="group flex flex-1 flex-col items-center gap-1.5">
-            <span className={cx('h-1 w-full rounded-full transition-colors', i <= step ? 'bg-accent' : 'bg-line')} />
-            <span className={cx('text-[10px] font-bold uppercase tracking-wider transition-colors max-[420px]:hidden', i === step ? 'text-ink' : 'text-muted group-hover:text-ink')}>{s}</span>
+        {steps.map((s, i) => (
+          <button key={s} type="button" role="tab" aria-selected={i === current} onClick={() => setStep(i)} className="group flex flex-1 flex-col items-center gap-1.5">
+            <span className={cx('h-1 w-full rounded-full transition-colors', i <= current ? 'bg-accent' : 'bg-line')} />
+            <span className={cx('text-[10px] font-bold uppercase tracking-wider transition-colors max-[420px]:hidden', i === current ? 'text-ink' : 'text-muted group-hover:text-ink')}>{s}</span>
           </button>
         ))}
       </div>
 
-      <div key={step} className="rise">
+      <div key={`${keyMode}-${current}`} className="rise">
         <div className="guide-stage grid min-h-[12.5rem] place-items-center px-4 py-5">{content.art}</div>
         <div className="space-y-2 px-4 pb-4 pt-4 sm:px-5">
-          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Étape {step + 1} sur {STEPS.length}</div>
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Étape {current + 1} sur {steps.length}</div>
           <h4 className="font-display text-2xl font-extrabold leading-tight">{content.title}</h4>
           <div className="text-sm leading-relaxed">{content.body}</div>
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 sm:px-5">
-        <Button variant="ghost" size="sm" disabled={step === 0} onClick={() => setStep(step - 1)}><ArrowLeft className="h-4 w-4" /> Précédent</Button>
-        {step === 0 && !connected && <button type="button" onClick={() => setStep(last)} className="text-xs font-bold text-muted underline-offset-2 hover:text-ink hover:underline">J’ai déjà ma clé</button>}
-        {step < last
-          ? <Button size="sm" onClick={() => setStep(step + 1)}>Suivant <ArrowRight className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="sm" disabled={current === 0} onClick={() => setStep(current - 1)}><ArrowLeft className="h-4 w-4" /> Précédent</Button>
+        {current === 0 && !connected && <button type="button" onClick={() => setStep(last)} className="text-xs font-bold text-muted underline-offset-2 hover:text-ink hover:underline">{keyMode ? 'J’ai déjà ma clé' : 'J’ai déjà un compte relié'}</button>}
+        {current < last
+          ? <Button size="sm" onClick={() => setStep(current + 1)}>Suivant <ArrowRight className="h-4 w-4" /></Button>
           : onClose ? <Button size="sm" variant="ghost" onClick={onClose}>Fermer le guide</Button> : <span />}
       </div>
     </div>
