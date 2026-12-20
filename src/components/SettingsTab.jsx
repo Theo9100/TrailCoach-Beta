@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Cloud, Database, Download, Laptop, Moon, Palette, Sun, Trash2, Upload, Watch } from 'lucide-react';
+import { ChevronDown, Cloud, Database, Download, Laptop, Moon, Palette, Smartphone, Sun, Trash2, Upload, Watch } from 'lucide-react';
 import { Button, Card, Collapse, SectionTitle, cx } from './ui';
 import { clearAll, exportAll, importAll } from '../lib/storage';
 import { cloudConfigured } from '../lib/cloud';
 import WatchCard from './WatchCard';
+import WidgetCard, { sentAgo } from './WidgetCard';
+import { snapshotFingerprint } from '../lib/widget';
+import { usePersistentState } from '../lib/storage';
 import AccountCard, { useCloud } from './AccountCard';
 
 /**
@@ -35,12 +38,15 @@ function Section({ id, icon: Icon, title, summary, open, onToggle, tone, childre
   );
 }
 
-export default function SettingsTab({ theme, setTheme, stats, intervals, setIntervals, onSendPlan, openSection = null, icuNotice = null, onDismissIcuNotice }) {
+export default function SettingsTab({ theme, setTheme, stats, intervals, setIntervals, onSendPlan, openSection = null, icuNotice = null, onDismissIcuNotice, widgetSnapshot = null }) {
   const fileRef = useRef(null);
   const [message, setMessage] = useState(null);
   const [open, setOpen] = useState(openSection);
   useEffect(() => { if (openSection) setOpen(openSection); }, [openSection]); // demande d'ouverture alors que les Réglages sont déjà affichés
   const cloud = useCloud();
+  // Dernier envoi au widget : propre à cet iPhone, donc non synchronisé
+  const [widgetSync, setWidgetSync] = usePersistentState('widgetSync', null);
+  const widgetFp = snapshotFingerprint(widgetSnapshot);
 
   const download = () => {
     const blob = new Blob([JSON.stringify(exportAll(), null, 2)], { type: 'application/json' });
@@ -86,6 +92,19 @@ export default function SettingsTab({ theme, setTheme, stats, intervals, setInte
       <Section id="watch" icon={Watch} title="Montre" summary={intervals ? `Connectée${intervals.athleteName ? ` · ${intervals.athleteName}` : ''}` : 'Non connectée · Suunto, Garmin, Coros…'} open={open === 'watch'} onToggle={setOpen}>
         <WatchCard bare intervals={intervals} setIntervals={setIntervals} onSendPlan={onSendPlan} notice={icuNotice} onDismissNotice={onDismissIcuNotice} />
       </Section>
+
+      {widgetSnapshot && (
+        <Section
+          id="widget"
+          icon={Smartphone}
+          title="Widget iPhone"
+          summary={!widgetSync ? 'Séance du jour sur l’écran d’accueil' : widgetSync.fp === widgetFp ? `À jour · envoyé ${sentAgo(widgetSync.at)}` : 'Changements à envoyer'}
+          open={open === 'widget'}
+          onToggle={setOpen}
+        >
+          <WidgetCard snapshot={widgetSnapshot} fingerprint={widgetFp} sync={widgetSync} onSent={setWidgetSync} />
+        </Section>
+      )}
 
       {/* L'apparence n'a pas besoin de se déplier : le choix tient sur la ligne */}
       <Card className="flex items-center gap-3 px-4 py-3 sm:px-5">

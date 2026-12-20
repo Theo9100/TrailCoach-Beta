@@ -33,15 +33,20 @@ const BUTTON_VARIANTS = {
   danger: 'bg-transparent text-[color:var(--type-vma)] border border-[color:var(--type-vma)]/40 hover:bg-[color:var(--type-vma)]/10',
 };
 
+const BUTTON_SIZES = { sm: 'h-9 px-3 text-xs', md: 'h-11 px-4 text-sm', lg: 'h-12 px-5 text-sm' };
+/** Classes d'un bouton, pour donner le même aspect à un lien (<a>). */
+export const buttonClass = (variant = 'primary', size = 'md') => cx(
+  'press inline-flex items-center justify-center gap-2 rounded-xl font-bold disabled:opacity-40 disabled:pointer-events-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+  BUTTON_VARIANTS[variant],
+  BUTTON_SIZES[size],
+);
+
 export function Button({ variant = 'primary', size = 'md', className, children, ...rest }) {
-  const sizes = { sm: 'h-9 px-3 text-xs', md: 'h-11 px-4 text-sm', lg: 'h-12 px-5 text-sm' };
   return (
     <button
       type="button"
       className={cx(
-        'press inline-flex items-center justify-center gap-2 rounded-xl font-bold disabled:opacity-40 disabled:pointer-events-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-        BUTTON_VARIANTS[variant],
-        sizes[size],
+        buttonClass(variant, size),
         className,
       )}
       {...rest}

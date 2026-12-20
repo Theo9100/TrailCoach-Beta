@@ -17,7 +17,8 @@ Application web de préparation trail : un programme d'entraînement sur mesure,
 - **Tracé de la course** : import facultatif du GPX du parcours dans le questionnaire ou le profil (distance et D+ remplis automatiquement, profil et montées analysés).
 - **Profil** : modification du profil (le programme se recalcule) et zones d'entraînement personnalisées.
 - **Compte** : connexion par e-mail et mot de passe, et sauvegarde automatique en ligne, pour retrouver son programme sur tous ses appareils. Facultatif : l'app reste utilisable sans compte.
-- **Réglages** : guide animé pour relier la montre via Intervals.icu, thème clair/sombre/système, export et restauration des données, réinitialisation.
+- **Widget iPhone** : séance du jour, semaine en cours et compte à rebours sur l'écran d'accueil et l'écran verrouillé, avec l'app gratuite Scriptable.
+- **Réglages** : guide animé pour relier la montre via Intervals.icu, widget iPhone, thème clair/sombre/système, export et restauration des données, réinitialisation.
 
 ## Envoi des séances sur la montre
 
@@ -40,6 +41,16 @@ Le bouton « Connecter avec Intervals.icu » n'apparaît que si l'app OAuth est 
 `api/intervals-login.js` envoie vers la page d'autorisation, `api/intervals-callback.js` échange le code contre un jeton (avec le code secret, qui ne quitte pas le serveur) et le renvoie à l'app dans le fragment de l'adresse. « Déconnecter » retire aussi l'accès chez Intervals.icu.
 
 Les données sont stockées dans le navigateur (`localStorage`).
+
+## Widget iPhone (Scriptable)
+
+Une PWA ne peut pas créer de widget ni être lue par une autre app. TrailCoach envoie donc un résumé des 4 semaines à venir (séances, volumes, course) :
+
+1. « Mettre à jour le widget » ouvre le raccourci `TrailCoach` avec le résumé en entrée (`shortcuts://run-shortcut?name=TrailCoach&input=text&text=…`).
+2. Le raccourci (une seule action « Enregistrer le fichier ») l'enregistre dans `iCloud Drive/Scriptable/trailcoach.json`.
+3. Le script `scriptable/TrailCoach.js`, copié dans Scriptable depuis les Réglages, lit ce fichier et dessine le widget (petit, moyen, grand, écran verrouillé). Il choisit lui-même la séance du jour, et demande une mise à jour quand les semaines reçues sont passées.
+
+Secours sans raccourci : `scriptable:///run/TrailCoach?data=…` envoie le résumé directement au script. Rien ne passe par un serveur. Le pas-à-pas d'installation est dans Réglages › Widget iPhone.
 
 ## Sauvegarde en ligne (Supabase)
 
@@ -80,7 +91,9 @@ src/
   lib/sharecard.js   dessin des cartes de partage (canvas)
   lib/storage.js     persistance localStorage, export/import, suivi des modifications à envoyer
   lib/cloud.js       compte et synchronisation en ligne (Supabase)
-supabase/schema.sql  table, règles d'accès et suppression de compte, à exécuter dans Supabase
   lib/format.js      dates, allures, durées
+  lib/widget.js      résumé envoyé au widget iPhone et liens Raccourcis / Scriptable
   components/        onglets et composants d'interface
+scriptable/TrailCoach.js   script du widget iPhone, à coller dans l'app Scriptable
+supabase/schema.sql  table, règles d'accès et suppression de compte, à exécuter dans Supabase
 ```
