@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { BookOpen, CheckCircle2, ChevronDown, Loader2, Send, Unplug, Watch } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, Loader2, Send, Unplug, Watch, X } from 'lucide-react';
 import { Button, Card, Collapse, cx } from './ui';
-import { testConnection } from '../lib/intervals';
+import { icuAuth, oauthAvailable, revokeOAuth, startOAuth, testConnection } from '../lib/intervals';
 import { usePersistentState } from '../lib/storage';
 import IntervalsGuide, { BRANDS, BrandTabs, NumberedList } from './IntervalsGuide';
 
@@ -12,7 +12,7 @@ const TROUBLESHOOTING = [
   'Sorties manquantes ? Celles qui arrivent par Strava ne peuvent pas être transmises : reliez directement la marque de la montre.',
 ];
 
-export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = false }) {
+export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = false, notice = null, onDismissNotice }) {
   const [key, setKey] = useState('');
   const [status, setStatus] = useState({ state: 'idle' }); // idle | loading | error
   const [sending, setSending] = useState(null);
@@ -20,6 +20,17 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = 
   const [guideOpen, setGuideOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const b = BRANDS[brand] || BRANDS.suunto;
+  const [oauth, setOauth] = useState(false); // « Connecter avec Intervals.icu » disponible
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => { let alive = true; oauthAvailable().then((v) => { if (alive) setOauth(v); }); return () => { alive = false; }; }, []);
+
+  const connectOAuth = () => { setLeaving(true); startOAuth(); };
+  const disconnect = async () => {
+    setLeaving(true);
+    if (intervals?.token) await revokeOAuth(icuAuth(intervals));
+    setIntervals(null);
+    setLeaving(false);
+  };
 
   const connect = async () => {
     setStatus({ state: 'loading' });
@@ -53,8 +64,25 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = 
       setApiKey={(v) => { setKey(v); setStatus({ state: 'idle' }); }}
       status={status}
       onConnect={connect}
+      oauth={oauth}
+      onOAuth={connectOAuth}
+      oauthBusy={leaving}
       onClose={intervals ? () => setGuideOpen(false) : undefined}
     />
+  );
+
+  const banner = notice && (
+    <div
+      role="status"
+      className="mt-5 flex items-start gap-3 rounded-xl p-3.5 text-sm font-semibold"
+      style={{ background: `color-mix(in srgb, ${notice.kind === 'error' ? 'var(--type-vma)' : 'var(--type-ef)'} 12%, transparent)` }}
+    >
+      {notice.kind === 'error'
+        ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--type-vma)' }} />
+        : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--type-ef)' }} />}
+      <span className="flex-1">{notice.message}</span>
+      {onDismissNotice && <button type="button" onClick={onDismissNotice} className="press -m-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted hover:text-ink" aria-label="Masquer"><X className="h-4 w-4" /></button>}
+    </div>
   );
 
   const body = intervals ? (
@@ -64,7 +92,7 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = 
               <CheckCircle2 className="h-5 w-5" style={{ color: 'var(--type-ef)' }} />
               Connecté à Intervals.icu{intervals.athleteName ? ` · ${intervals.athleteName}` : ''}
             </div>
-            <Button variant="ghost" size="sm" onClick={() => setIntervals(null)}><Unplug className="h-4 w-4" /> Déconnecter</Button>
+            <Button variant="ghost" size="sm" onClick={disconnect} disabled={leaving}>{leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />} Déconnecter</Button>
           </div>
           <p className="text-sm text-muted">
             Envoyez une semaine depuis « Mon Programme », ou tout le programme d’un coup. La montre les reçoit à sa prochaine synchronisation.
@@ -108,7 +136,7 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = 
       );
 
   // Dans les Réglages, la carte s'affiche dans un bandeau déroulant : ni cadre ni en-tête
-  if (bare) return <div className="[&>*:first-child]:mt-0">{body}</div>;
+  if (bare) return <div className="[&>*:first-child]:mt-0">{banner}{body}</div>;
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex items-center gap-3">
@@ -118,6 +146,7 @@ export default function WatchCard({ intervals, setIntervals, onSendPlan, bare = 
           <p className="text-sm font-semibold">Suunto, Garmin, Coros… via Intervals.icu</p>
         </div>
       </div>
+      {banner}
       {body}
     </Card>
   );

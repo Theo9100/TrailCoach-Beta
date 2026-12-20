@@ -9,15 +9,29 @@ const BASE = 'https://intervals.icu';
 
 export class IntervalsError extends Error {}
 
-function authHeader(apiKey) {
-  return `Basic ${btoa(`API_KEY:${apiKey.trim()}`)}`;
+/**
+ * Identifiants d'accès : soit la clé API collée par l'utilisateur (texte),
+ * soit un jeton OAuth { token, athleteId } obtenu avec « Connecter avec Intervals.icu ».
+ * Les deux restent uniquement dans ce navigateur.
+ */
+export function icuAuth(intervals) {
+  if (!intervals) return null;
+  return intervals.token ? { token: intervals.token, athleteId: intervals.athleteId } : intervals.apiKey;
+}
+
+function authHeader(auth) {
+  if (auth && typeof auth === 'object') return `Bearer ${auth.token}`;
+  return `Basic ${btoa(`API_KEY:${String(auth).trim()}`)}`;
 }
 
 /** Appel via le relais Vercel (/api/intervals), sinon directement (développement local). */
-async function call(apiKey, path, { method = 'GET', body } = {}) {
+async function call(auth, rawPath, { method = 'GET', body } = {}) {
+  const oauth = auth && typeof auth === 'object';
+  // Avec un jeton OAuth, on désigne l'athlète par son identifiant plutôt que par « 0 »
+  const path = oauth && auth.athleteId ? rawPath.replace('/api/v1/athlete/0', `/api/v1/athlete/${auth.athleteId}`) : rawPath;
   const init = {
     method,
-    headers: { Authorization: authHeader(apiKey), 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { Authorization: authHeader(auth), 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   };
 
@@ -36,7 +50,11 @@ async function call(apiKey, path, { method = 'GET', body } = {}) {
     }
   }
 
-  if (res.status === 401 || res.status === 403) throw new IntervalsError('Clé API refusée par Intervals.icu. Vérifiez-la dans Réglages.');
+  if (res.status === 401 || res.status === 403) {
+    throw new IntervalsError(oauth
+      ? 'Accès refusé par Intervals.icu : reconnectez TrailCoach dans Réglages › Montre.'
+      : 'Clé API refusée par Intervals.icu. Vérifiez-la dans Réglages.');
+  }
   if (res.status === 429) throw new IntervalsError('Trop de requêtes vers Intervals.icu. Patientez une minute.');
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
@@ -226,4 +244,64 @@ export async function fetchActivities(apiKey, oldest, newest, { skipIds = new Se
     result.push(toActivity(runs[i], streams));
   }
   return { activities: result, ignoredStrava };
+}
+
+/* ------------------------------------------------------------------ */
+/* Connexion par OAuth (« Connecter avec Intervals.icu »)              */
+/* ------------------------------------------------------------------ */
+
+const STATE_KEY = 'trailcoach.icuState';
+
+/** Vrai si le relais Vercel a l'ID client et le code secret de TrailCoach. */
+export async function oauthAvailable() {
+  try {
+    const res = await fetch('/api/intervals-login?check=1');
+    if (res.headers.get('X-TrailCoach-Proxy') !== '1') return false;
+    return !!(await res.json())?.enabled;
+  } catch {
+    return false;
+  }
+}
+
+/** Part vers la page d'autorisation d'Intervals.icu. */
+export function startOAuth() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  const state = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  try { localStorage.setItem(STATE_KEY, state); } catch { /* ignore */ }
+  window.location.assign(`/api/intervals-login?state=${state}`);
+}
+
+const OAUTH_ERRORS = {
+  access_denied: null, // l'utilisateur a refusé : rien à signaler
+  not_configured: 'La connexion avec Intervals.icu n’est pas encore activée. Utilisez la clé API.',
+  unreachable: 'Intervals.icu est injoignable pour le moment. Réessayez dans quelques minutes.',
+};
+
+/**
+ * Au retour d'Intervals.icu, lit le résultat dans le fragment de l'adresse (#icu_…) puis le retire.
+ * Renvoie null s'il n'y a rien, { error } en cas d'échec, sinon { token, athleteId, athleteName }.
+ */
+export function readOAuthReturn() {
+  if (typeof window === 'undefined' || !window.location.hash.includes('icu_')) return null;
+  const h = new URLSearchParams(window.location.hash.slice(1));
+  if (!h.has('icu_state')) return null;
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  let expected = null;
+  try { expected = localStorage.getItem(STATE_KEY); localStorage.removeItem(STATE_KEY); } catch { /* ignore */ }
+  if (!expected || h.get('icu_state') !== expected) {
+    return { error: 'La connexion à Intervals.icu n’a pas pu être vérifiée. Réessayez depuis Réglages › Montre.' };
+  }
+  const err = h.get('icu_error');
+  if (err) {
+    const message = err in OAUTH_ERRORS ? OAUTH_ERRORS[err] : `La connexion à Intervals.icu a échoué (${err}). Réessayez, ou utilisez la clé API.`;
+    return message ? { error: message } : null;
+  }
+  const token = h.get('icu_token');
+  if (!token) return null;
+  return { token, athleteId: h.get('icu_athlete') || '', athleteName: h.get('icu_name') || '' };
+}
+
+/** Retire l'accès de TrailCoach côté Intervals.icu (le jeton devient inutilisable). */
+export async function revokeOAuth(auth) {
+  try { await call(auth, '/api/v1/disconnect-app', { method: 'DELETE' }); } catch { /* on déconnecte l'appareil quoi qu'il arrive */ }
 }

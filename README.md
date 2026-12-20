@@ -24,12 +24,20 @@ Application web de préparation trail : un programme d'entraînement sur mesure,
 Les séances sont envoyées dans le calendrier [Intervals.icu](https://intervals.icu), qui les synchronise avec la montre (Suunto, Garmin, Coros…).
 
 1. Créer un compte Intervals.icu et y relier sa montre (Settings → Connections, activer l'envoi des séances planifiées).
-2. Copier sa clé API (Settings → Developer Settings).
-3. La coller dans TrailCoach → Réglages → Montre connectée.
+2. Dans TrailCoach → Réglages → Montre : « Connecter avec Intervals.icu » (autorisation OAuth), ou copier sa clé API (Settings → Developer Settings) et la coller.
 
 Une fois connecté, TrailCoach récupère aussi les sorties course/trail/rando (au lancement et via « Synchroniser »), les rattache aux séances prévues et calcule un **score de suivi du plan** : régularité (50 %), conformité séance ↔ sortie (30 %) et volume (20 %). Les sorties importées dans Intervals.icu depuis Strava ne sont pas accessibles par son API.
 
-Les appels passent par la fonction Vercel `api/intervals.js`, un simple relais qui évite les blocages CORS du navigateur. La clé reste dans le navigateur de l'utilisateur et n'est jamais stockée côté serveur.
+Les appels passent par la fonction Vercel `api/intervals.js`, un simple relais qui évite les blocages CORS du navigateur. La clé (ou le jeton OAuth) reste dans le navigateur de l'utilisateur et n'est jamais stockée côté serveur.
+
+### Connexion OAuth (facultative)
+
+Le bouton « Connecter avec Intervals.icu » n'apparaît que si l'app OAuth est approuvée par Intervals.icu et configurée dans Vercel (variables **privées**, sans préfixe `VITE_`) :
+
+- `INTERVALS_CLIENT_ID` et `INTERVALS_CLIENT_SECRET` : fournis par Intervals.icu après approbation ;
+- facultatif : `INTERVALS_REDIRECT_URI` (par défaut `https://<domaine>/api/intervals-callback`, qui doit être déclaré tel quel chez Intervals.icu) et `INTERVALS_SCOPES` (par défaut `ACTIVITY:READ,CALENDAR:WRITE`).
+
+`api/intervals-login.js` envoie vers la page d'autorisation, `api/intervals-callback.js` échange le code contre un jeton (avec le code secret, qui ne quitte pas le serveur) et le renvoie à l'app dans le fragment de l'adresse. « Déconnecter » retire aussi l'accès chez Intervals.icu.
 
 Les données sont stockées dans le navigateur (`localStorage`).
 
@@ -57,6 +65,7 @@ npm run build   # build de production dans dist/
 
 ```
 api/intervals.js     relais Vercel vers l'API Intervals.icu
+api/intervals-login.js, api/intervals-callback.js   connexion OAuth à Intervals.icu
 src/
   lib/plan.js        génération du programme (périodisation, séances, zones)
   lib/gpx.js         lecture GPX et comparaison avec la séance prévue

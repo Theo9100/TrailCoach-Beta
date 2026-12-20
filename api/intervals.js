@@ -2,12 +2,14 @@
  * Relais Vercel vers l'API Intervals.icu.
  * Évite les blocages CORS du navigateur. La clé API de l'utilisateur transite
  * dans l'en-tête Authorization et n'est jamais stockée ni journalisée ici.
- * Seuls les chemins de l'athlète courant (/api/v1/athlete/0/...) et les données détaillées
- * d'une sortie (/api/v1/activity/{id}/streams) sont autorisés.
+ * Seuls les chemins de l'athlète courant (/api/v1/athlete/0/... avec une clé API, ou son identifiant
+ * avec une connexion OAuth), les données détaillées d'une sortie (/api/v1/activity/{id}/streams)
+ * et la déconnexion de l'app OAuth sont autorisés.
  */
 const ALLOWED = [
-  /^\/api\/v1\/athlete\/0(\/[A-Za-z0-9_\-/]*)?(\?[A-Za-z0-9_=&\-:.,%]*)?$/,
+  /^\/api\/v1\/athlete\/(0|i?[0-9]+)(\/[A-Za-z0-9_\-/]*)?(\?[A-Za-z0-9_=&\-:.,%]*)?$/,
   /^\/api\/v1\/activity\/[A-Za-z0-9_]+\/streams(\.json)?(\?[A-Za-z0-9_=&\-:.,%]*)?$/,
+  /^\/api\/v1\/disconnect-app$/,
 ];
 
 export default async function handler(req, res) {
