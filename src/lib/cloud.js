@@ -253,6 +253,25 @@ const summary = (get) => {
   return profile ? { raceName: profile.raceName, raceDate: profile.raceDate, done: Object.values(completions).filter((c) => c?.done).length, activities: activities.length } : null;
 };
 
+/** Forme comparable d'un bloc : clés triées, et valeurs vides ({}, [], null, absent) confondues. */
+function canonical(v) {
+  if (v == null) return null;
+  if (Array.isArray(v)) return v.length ? v.map(canonical) : null;
+  if (typeof v === 'object') {
+    const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+    if (!keys.length) return null;
+    const o = {};
+    keys.forEach((k) => { o[k] = canonical(v[k]); });
+    return o;
+  }
+  return v;
+}
+
+/** Vrai si cet appareil et le compte contiennent exactement les mêmes données (ex. reconnexion après déconnexion). */
+function sameAsRemote(rows) {
+  return SYNCED_KEYS.every((key) => JSON.stringify(canonical(readStore(key, null))) === JSON.stringify(canonical(rows[key]?.data ?? null)));
+}
+
 async function firstSync(user) {
   const sb = await client();
   update({ status: 'syncing', error: null });
@@ -261,12 +280,14 @@ async function firstSync(user) {
   const remote = summary((k) => rows[k]?.data ?? null);
   const remoteAt = Math.max(0, ...Object.values(rows).map((r) => r.at));
 
-  if (remote && local) {
-    // Les deux côtés ont un programme : c'est à l'utilisateur de choisir
+  if (remote && local && sameAsRemote(rows)) {
+    // Mêmes données des deux côtés : rien à choisir, on reprend simplement la synchro
+    adoptRemote(rows, user);
+  } else if (remote && local) {
+    // Les deux côtés ont un programme différent : c'est à l'utilisateur de choisir
     update({ status: 'conflict', conflict: { local, remote, remoteAt, rows } });
     return;
-  }
-  if (remote) adoptRemote(rows, user); else adoptLocal(user);
+  } else if (remote) adoptRemote(rows, user); else adoptLocal(user);
   await syncNow(false);
 }
 
