@@ -17,6 +17,7 @@ import { cloudConfigured, startCloud } from './lib/cloud';
 import { CloudBadge, ConflictDialog, LoginDialog, RecoveryDialog, RedirectErrorDialog } from './components/AccountCard';
 import { addDays, mondayOf } from './lib/format';
 import GlassTabBar from './components/GlassTabBar';
+import { buildWidgetSnapshot } from './lib/widget';
 import { defaultProfile, migrateLegacyProfile, usePersistentState } from './lib/storage';
 
 const TABS = [
@@ -85,6 +86,11 @@ export default function App() {
   useEffect(() => { if (viewWeek > plan.length && plan.length) setViewWeek(plan.length); }, [plan.length, viewWeek]);
 
   const activitiesById = useMemo(() => Object.fromEntries(activities.map((a) => [a.id, a])), [activities]);
+  // Résumé pour le widget iPhone : recalculé à chaque passage dans les Réglages (l'heure d'envoi reste fraîche)
+  const widgetSnapshot = useMemo(
+    () => (tab === 'settings' ? buildWidgetSnapshot({ profile, plan, completions, activitiesById, todayWeek }) : null),
+    [tab, profile, plan, completions, activitiesById, todayWeek],
+  );
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [tab]);
   useEffect(() => { startCloud(); }, []);
@@ -384,6 +390,7 @@ export default function App() {
             openSection={settingsSection}
             icuNotice={icuNotice}
             onDismissIcuNotice={() => setIcuNotice(null)}
+            widgetSnapshot={widgetSnapshot}
             stats={{ activities: activities.length, completed: Object.values(completions).filter((c) => c.done).length }}
           />
         )}
