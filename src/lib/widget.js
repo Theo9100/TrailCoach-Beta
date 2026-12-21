@@ -13,7 +13,7 @@ import { addDays, toISODate } from './format';
 /** Nom du raccourci et du script : ils sont appelés par leur nom, il doit être identique sur l'iPhone. */
 export const WIDGET_NAME = 'TrailCoach';
 /** Version du script Scriptable fourni par l'app : le widget signale quand une version plus récente existe. */
-export const WIDGET_SCRIPT_VERSION = 1;
+export const WIDGET_SCRIPT_VERSION = 2;
 /** Semaines envoyées : la semaine en cours et les suivantes. */
 const WEEKS_AHEAD = 4;
 

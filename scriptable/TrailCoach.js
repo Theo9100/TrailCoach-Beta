@@ -9,7 +9,7 @@
 //   course   → petit widget ou rond de l'écran verrouillé : compte à rebours de la course
 //   semaine  → rond de l'écran verrouillé : séances faites cette semaine
 
-const SCRIPT_VERSION = 1;
+const SCRIPT_VERSION = 2;
 const FILE_NAMES = ['trailcoach.json', 'trailcoach.json.txt', 'trailcoach.txt'];
 
 const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -342,21 +342,23 @@ function smallCountdown(m) {
 }
 
 function weekDots(stack, m, width) {
+  // Écarts fixes : un espace flexible de WidgetKit garde une largeur minimale et ferait déborder la ligne
+  const DOT = 12;
+  const gap = Math.max(2, Math.floor((width - 7 * DOT) / 6));
   const row = stack.addStack();
-  row.size = new Size(width, 0);
+  row.layoutHorizontally();
   m.days.forEach((d, i) => {
-    if (i) row.addSpacer();
+    if (i) row.addSpacer(gap);
     const col = row.addStack();
     col.layoutVertically();
-    col.spacing = 4;
-    const l = col.addStack();
-    l.size = new Size(12, 0);
-    l.addSpacer();
-    text(l, DAY_LETTERS[i], Font.boldSystemFont(9), d.isToday ? C.accent : C.muted);
-    l.addSpacer();
+    col.centerAlignContent();
+    col.size = new Size(DOT, 0);
+    const letter = text(col, DAY_LETTERS[i], Font.boldSystemFont(9), d.isToday ? C.accent : C.muted);
+    letter.centerAlignText();
+    col.addSpacer(4);
     const dot = col.addStack();
-    dot.size = new Size(12, 12);
-    dot.cornerRadius = 6;
+    dot.size = new Size(DOT, DOT);
+    dot.cornerRadius = DOT / 2;
     if (d.state === 'done') dot.backgroundColor = C.accent;
     else {
       dot.borderWidth = 2;
