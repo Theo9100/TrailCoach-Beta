@@ -9,7 +9,7 @@
 //   course   → petit widget ou rond de l'écran verrouillé : compte à rebours de la course
 //   semaine  → rond de l'écran verrouillé : séances faites cette semaine
 
-const SCRIPT_VERSION = 2;
+const SCRIPT_VERSION = 3;
 const FILE_NAMES = ['trailcoach.json', 'trailcoach.json.txt', 'trailcoach.txt'];
 
 const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -259,9 +259,12 @@ function symbol(stack, name, color, size) {
 function baseWidget(bg = true) {
   const w = new ListWidget();
   if (bg) w.backgroundColor = C.bg;
-  const tomorrow = new Date();
-  tomorrow.setHours(24, 1, 0, 0);
-  w.refreshAfterDate = tomorrow;
+  // Redessin au plus tôt dans 15 min (nouvelles données reçues), et au plus tard juste après minuit
+  // pour changer de jour. iOS reste maître du moment exact.
+  const soon = new Date(Date.now() + 15 * 60000);
+  const midnight = new Date();
+  midnight.setHours(24, 1, 0, 0);
+  w.refreshAfterDate = soon < midnight ? soon : midnight;
   return w;
 }
 
